@@ -121,10 +121,13 @@ deploy_mcp() {
 
   # cloudbuild.yaml passes the image tag as a substitution so the Dockerfile
   # can be in packages/mcp-server/ while the build context is the repo root
-  run gcloud builds submit . \
+  if ! run gcloud builds submit . \
     --project "$PROJECT" \
     --config cloudbuild.yaml \
-    --substitutions "_IMAGE=${MCP_IMAGE}"
+    --substitutions "_IMAGE=${MCP_IMAGE}"; then
+    echo "Error: Cloud Build failed — aborting deploy." >&2
+    exit 1
+  fi
 
   info "Deploying MCP server to Cloud Run (${REGION})…"
   run gcloud run deploy "$MCP_SERVICE" \

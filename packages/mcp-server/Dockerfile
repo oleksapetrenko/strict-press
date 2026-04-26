@@ -17,8 +17,8 @@ COPY packages/protocol ./packages/protocol
 COPY packages/mcp-server ./packages/mcp-server
 
 RUN npm run build --workspace=packages/types
-RUN npm run build --workspace=@training-log/protocol
-RUN npm run build --workspace=@training-log/mcp-server
+RUN npm run build --workspace=@strict-press/protocol
+RUN npm run build --workspace=@strict-press/mcp-server
 
 # ── Runtime ────────────────────────────────────────────────────────────────────
 FROM node:20-alpine AS runner
