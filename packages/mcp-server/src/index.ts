@@ -20,7 +20,7 @@ app.all('/u/:token', async (req, res) => {
   }
 
   const server = new McpServer({
-    name: 'training-log',
+    name: 'strict-press',
     version: '1.0.0',
   });
 

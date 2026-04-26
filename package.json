@@ -1,5 +1,5 @@
 {
-  "name": "training-log-mcp",
+  "name": "strict-press",
   "private": true,
   "workspaces": ["packages/*", "scripts", "tests/*"],
   "engines": { "node": ">=20" },

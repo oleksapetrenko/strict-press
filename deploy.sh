@@ -16,7 +16,7 @@ set -euo pipefail
 
 PROJECT="training-log-dev-1e0a4"
 REGION="${REGION:-europe-west1}"
-MCP_SERVICE="training-log-mcp"
+MCP_SERVICE="strict-press-mcp"
 MCP_IMAGE="gcr.io/${PROJECT}/${MCP_SERVICE}"
 
 # ── Argument parsing ──────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 import type { Timestamp } from 'firebase-admin/firestore';
-import type { LiftDocument } from '@training-log/types';
-import { inferRepTarget, computeRuleStatus } from '@training-log/protocol';
+import type { LiftDocument } from '@strict-press/types';
+import { inferRepTarget, computeRuleStatus } from '@strict-press/protocol';
 import { LIFT_DISPLAY_NAMES, getAliasesForLift } from './aliases.js';
 
 export interface LiftSetRecord {

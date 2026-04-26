@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bash /Users/opetre/Projects/GMS/training-log-mcp/.claude/skills/ba-tasks-creator/scripts/get-id.sh /Users/opetre/Projects/GMS/training-log-mcp/.sdlc-cgen/breakdown)",
+      "Bash(python3 *)",
+      "Bash(npm run *)",
+      "Bash(npm show *)",
+      "Bash(node -e \"const sdk = require\\('@modelcontextprotocol/sdk'\\); console.log\\(Object.keys\\(sdk\\)\\)\")",
+      "Bash(node -e \"const sdk = require\\('/tmp/mcp-inspect/node_modules/@modelcontextprotocol/sdk'\\); console.log\\(Object.keys\\(sdk\\)\\)\")",
+      "Bash(node *)",
+      "Bash(npm install *)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)"
+    ]
+  }
+}

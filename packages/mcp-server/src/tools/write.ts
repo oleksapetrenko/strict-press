@@ -11,13 +11,13 @@ import {
   computeLiftUpdate,
   type LiftState,
   type LiftStateUpdate,
-} from '@training-log/protocol';
+} from '@strict-press/protocol';
 import type {
   SessionDocument,
   SessionLiftEntry,
   LiftDocument,
   PainBlockRemaining,
-} from '@training-log/types';
+} from '@strict-press/types';
 
 // ── Timestamp ↔ Date adapters ─────────────────────────────────────────────────
 

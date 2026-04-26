@@ -1,0 +1,232 @@
+// Training Log System — Canonical Data Model (Firestore)
+// Firestore collections are mapped to tables.
+// Sub-collections carry an implicit uid FK matching the parent /users/{uid} path.
+// All timestamp fields are Firestore Timestamps (UTC).
+
+Enum session_source {
+  mcp_chat
+  migration
+  manual
+}
+
+Enum rule_status {
+  building
+  controlled
+  ready_to_progress
+}
+
+Enum rep_target {
+  ten    [note: 'value: 10']
+  fifteen [note: 'value: 15']
+  twenty  [note: 'value: 20']
+}
+
+Enum pain_block_remaining {
+  zero  [note: 'value: 0']
+  one   [note: 'value: 1']
+  two   [note: 'value: 2']
+}
+
+Enum biometric_source {
+  suunto
+  garmin
+  polar
+  apple_health
+  manual
+}
+
+Enum language_code {
+  uk
+  en
+}
+
+Enum rule_strictness {
+  strict
+  advisory
+}
+
+// ── /users/{uid} ─────────────────────────────────────────────────────────────
+
+Table users {
+  uid            varchar        [pk, not null, note: 'Firebase Auth uid; document ID']
+  username       varchar        [not null, unique, note: '3-20 chars; [a-z0-9][a-z0-9_-]{1,18}[a-z0-9]']
+  display_name   varchar        [not null]
+  email          varchar        [not null, note: 'Private; never published']
+  language       language_code  [not null, default: 'uk']
+  watch_vendors  varchar[]      [not null, default: '{}', note: 'e.g. ["suunto"]']
+  bio            text
+  age_group      varchar        [note: 'open|masters|masters35|masters40|masters45|masters50']
+  location_country varchar      [note: 'ISO 3166-1 alpha-2; optional, never auto-populated']
+  invited_by     varchar        [ref: > users.uid, note: 'uid of inviter']
+  pain_flag_hard_block boolean  [not null, default: true]
+  rule_strictness rule_strictness [not null, default: 'strict']
+  created_at     timestamp      [not null]
+}
+
+// ── /users/{uid}/sessions/{day_num} ──────────────────────────────────────────
+
+Table sessions {
+  doc_id         varchar        [pk, note: 'String(day_num); document ID']
+  uid            varchar        [not null, ref: > users.uid]
+  day_num        integer        [not null, note: 'Sequential from 1; document ID source']
+  date           timestamp      [not null]
+  warmup         text
+  wod            text
+  notes          text
+  pain_flag      boolean        [not null, default: false]
+  spine_flag     boolean        [not null, default: false]
+  symptom_notes  text
+  source         session_source [not null]
+  created_at     timestamp      [not null]
+  updated_at     timestamp      [not null]
+}
+
+// Lift entries within a session (embedded map in Firestore, normalized here)
+
+Table session_lifts {
+  id             varchar        [pk, note: '{session_doc_id}:{lift_id}']
+  session_doc_id varchar        [not null, ref: > sessions.doc_id]
+  uid            varchar        [not null, ref: > users.uid]
+  lift_id        varchar        [not null, note: 'Canonical EN id e.g. back_squat']
+  pain_noted     boolean        [not null, default: false]
+  override       boolean        [not null, default: false, note: 'User overrode pain block for this lift']
+}
+
+Table session_lift_sets {
+  id              varchar       [pk]
+  session_lift_id varchar       [not null, ref: > session_lifts.id]
+  weight_kg       decimal       [not null]
+  reps            integer       [not null]
+}
+
+// ── /users/{uid}/lifts/{lift_id} ─────────────────────────────────────────────
+
+Table lifts {
+  doc_id                   varchar          [pk, note: 'Canonical lift_id; document ID e.g. back_squat']
+  uid                      varchar          [not null, ref: > users.uid]
+  lift_id                  varchar          [not null]
+  display_name_en          varchar          [not null]
+  aliases                  varchar[]        [not null, note: 'Bilingual; Ukrainian + English variants']
+  weight_kg                decimal          [not null]
+  rep_target               rep_target       [not null]
+  rule_status              rule_status      [not null]
+  sessions_at_current_weight integer        [not null, default: 0]
+  pr_weight_kg             decimal          [not null]
+  pr_date                  timestamp        [not null]
+  pr_day_num               integer          [not null]
+  last_pain_day_num        integer
+  pain_block_remaining     pain_block_remaining [not null, default: 'zero']
+  last_session_day_num     integer          [not null]
+  created_at               timestamp        [not null]
+  updated_at               timestamp        [not null]
+}
+
+// ── /users/{uid}/biometrics/{date} ───────────────────────────────────────────
+
+Table biometrics {
+  date               varchar          [pk, note: 'YYYY-MM-DD; document ID']
+  uid                varchar          [not null, ref: > users.uid]
+  source             biometric_source [not null]
+  hrv_rmssd          decimal
+  sleep_hours        decimal
+  sleep_quality_score decimal
+  recovery_score     decimal
+  resting_hr_bpm     decimal
+  raw_workout_id     varchar          [ref: > raw_workouts.doc_id]
+  created_at         timestamp        [not null]
+}
+
+// ── /users/{uid}/raw_workouts/{id} ───────────────────────────────────────────
+
+Table raw_workouts {
+  doc_id         varchar        [pk, note: 'Auto-generated ID; document ID']
+  uid            varchar        [not null, ref: > users.uid]
+  vendor         varchar        [not null, note: 'suunto|garmin|polar']
+  file_name      varchar        [not null]
+  storage_path   varchar        [not null, note: 'gs://bucket/uploads/{uid}/{filename}']
+  processed      boolean        [not null, default: false]
+  created_at     timestamp      [not null]
+}
+
+// ── /users/{uid}/sharing ──────────────────────────────────────────────────────
+
+Table sharing {
+  uid                              varchar   [pk, ref: > users.uid, note: 'uid = document ID']
+  username                         varchar   [not null]
+  is_public                        boolean   [not null, default: false]
+  field_display_name               boolean   [not null, default: false]
+  field_bio                        boolean   [not null, default: false]
+  field_total_sessions             boolean   [not null, default: false]
+  field_sessions_per_week_avg      boolean   [not null, default: false]
+  field_current_lifts              boolean   [not null, default: false]
+  field_all_time_prs               boolean   [not null, default: false]
+  field_age_group                  boolean   [not null, default: false]
+  field_location                   boolean   [not null, default: false]
+  field_streak_days_since_last_pain boolean  [not null, default: false]
+  updated_at                       timestamp [not null]
+}
+
+// ── /public_profiles/{username} ───────────────────────────────────────────────
+// Written exclusively by the public-mirror Cloud Function (admin SDK).
+// Client writes are security-rule denied.
+
+Table public_profiles {
+  username              varchar   [pk, note: 'document ID; matches /usernames/{username}']
+  display_name          varchar
+  bio                   text
+  total_sessions        integer
+  sessions_per_week_avg decimal
+  current_lifts         jsonb     [note: 'Map: lift_id -> {weight_kg, rule_status}']
+  all_time_prs          jsonb     [note: 'Map: lift_id -> {weight_kg}']
+  age_group             varchar
+  generated_at          timestamp [not null]
+}
+
+// ── /usernames/{username} ─────────────────────────────────────────────────────
+// World-readable. Written only by the on-signup Cloud Function (admin SDK).
+
+Table usernames {
+  username varchar [pk, note: 'document ID; world-readable for username → uid lookup']
+  uid      varchar [not null, ref: > users.uid]
+}
+
+// ── /invite_codes/{code} ──────────────────────────────────────────────────────
+
+Table invite_codes {
+  code       varchar   [pk, note: '12-char human-typeable; e.g. x7k2-9f3p-q1mw']
+  issued_at  timestamp [not null]
+  issued_by  varchar   [not null, ref: > users.uid]
+  note       text
+  used_by    varchar   [ref: > users.uid]
+  used_at    timestamp
+  expires_at timestamp [not null, note: 'Default 14 days from issued_at']
+}
+
+// ── /admins/{uid} ─────────────────────────────────────────────────────────────
+
+Table admins {
+  uid       varchar   [pk, ref: > users.uid, note: 'Presence = admin status']
+  added_at  timestamp [not null]
+  added_by  varchar   [not null, ref: > users.uid]
+}
+
+// ── /mcp_tokens/{token} ───────────────────────────────────────────────────────
+// Admin SDK writes only. Security rules deny all client reads/writes.
+
+Table mcp_tokens {
+  token        varchar   [pk, note: '32-byte random, base64url-encoded (~43 chars)']
+  uid          varchar   [not null, ref: > users.uid]
+  issued_at    timestamp [not null]
+  last_used_at timestamp
+  rotated_at   timestamp
+}
+
+// ── /mcp_audit/{docId} ────────────────────────────────────────────────────────
+
+Table mcp_audit {
+  doc_id           varchar   [pk, note: 'Auto-generated']
+  token_id_prefix  varchar   [not null, note: 'First 8 chars of token only — full token never logged']
+  uid              varchar   [not null, ref: > users.uid]
+  tool             varchar   [not null]
+  ts               timestamp [not null]
+}

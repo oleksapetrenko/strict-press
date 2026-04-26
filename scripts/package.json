@@ -1,5 +1,5 @@
 {
-  "name": "@training-log/scripts",
+  "name": "@strict-press/scripts",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -10,8 +10,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@training-log/protocol": "*",
-    "@training-log/types": "*",
+    "@strict-press/protocol": "*",
+    "@strict-press/types": "*",
     "firebase-admin": "^12.0.0"
   },
   "devDependencies": {

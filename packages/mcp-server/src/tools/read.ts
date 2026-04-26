@@ -3,7 +3,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getDb } from '../firebase.js';
 import { writeAudit } from '../audit.js';
-import type { SessionDocument, LiftDocument } from '@training-log/types';
+import type { SessionDocument, LiftDocument } from '@strict-press/types';
 
 // Canonical lift alias map — mirrors scripts/src/aliases.ts
 const ALIAS_MAP: Record<string, string> = {

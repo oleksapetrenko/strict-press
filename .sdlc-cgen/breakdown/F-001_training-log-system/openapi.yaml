@@ -1,0 +1,692 @@
+openapi: 3.1.0
+info:
+  title: Training Log — Admin & Ingest API
+  version: 1.0.0
+  description: |
+    REST surface for the Training Log system. Two subsystems:
+
+    1. **Admin endpoints** — issued on the MCP Cloud Run service at `/admin/*`.
+       All requests require a Firebase ID token (`Authorization: Bearer <id_token>`)
+       AND presence of `/admins/{uid}` in Firestore.
+
+    2. **Biometrics ingest** — on a separate Cloud Run service at `/biometrics/*`.
+       Requires a Firebase ID token. Files land under `gs://bucket/uploads/{uid}/{filename}`.
+
+    MCP tool calls (session logging, querying, protocol enforcement) use the
+    Model Context Protocol, not REST. They are out of scope for this spec.
+
+servers:
+  - url: https://mcp.your-domain.com
+    description: MCP Cloud Run service (admin endpoints)
+  - url: https://ingest.your-domain.com
+    description: Biometrics ingest Cloud Run service
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: admin-invites
+    description: Invite code management (admin-only)
+  - name: admin-users
+    description: User management (admin-only)
+  - name: biometrics
+    description: Biometric data ingest
+
+paths:
+
+  # ── Admin: Invite codes ───────────────────────────────────────────────────
+
+  /admin/invites:
+    post:
+      operationId: create_invite
+      summary: Issue a new invite code
+      tags: [admin-invites]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInviteRequest'
+      responses:
+        '201':
+          description: Invite code created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteCode'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+    get:
+      operationId: list_invites
+      summary: List all invite codes with usage status
+      tags: [admin-invites]
+      responses:
+        '200':
+          description: Invite code list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InviteCode'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/invites/{code}/revoke:
+    post:
+      operationId: revoke_invite
+      summary: Revoke an unused invite code
+      tags: [admin-invites]
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            example: x7k2-9f3p-q1mw
+      responses:
+        '200':
+          description: Code revoked successfully
+        '400':
+          description: Code already used — cannot revoke
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Code not found
+
+  # ── Admin: User management ────────────────────────────────────────────────
+
+  /admin/users/{uid}/mcp_token/rotate:
+    post:
+      operationId: rotate_mcp_token
+      summary: Force-rotate a user's MCP URL token
+      description: Revokes the existing token immediately. Returns the new MCP URL.
+      tags: [admin-users]
+      parameters:
+        - name: uid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: New MCP token issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpTokenRotateResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: User not found
+
+  /admin/users/{uid}/disable:
+    post:
+      operationId: disable_user
+      summary: Disable a user's Firebase Auth account
+      description: Disables the user in Firebase Auth. Security rules then deny all their reads/writes.
+      tags: [admin-users]
+      parameters:
+        - name: uid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User account disabled
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: User not found
+
+  # ── Biometrics ingest ─────────────────────────────────────────────────────
+
+  /biometrics/upload:
+    post:
+      operationId: upload_biometrics
+      summary: Upload a vendor FIT or activity file for biometric processing
+      description: |
+        Accepts a binary workout file from a supported vendor. The service:
+        1. Stores the raw file at `gs://bucket/uploads/{uid}/{filename}`
+        2. Creates a `raw_workouts` document
+        3. Enqueues an async job to parse and write canonical `biometrics` records
+      tags: [biometrics]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BiometricsUploadRequest'
+      responses:
+        '202':
+          description: File accepted and queued for processing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BiometricsUploadResponse'
+        '400':
+          description: Invalid file format or unsupported vendor
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: File too large (max 50 MB)
+
+  /biometrics/upload/{raw_workout_id}/status:
+    get:
+      operationId: get_upload_status
+      summary: Check processing status of an uploaded file
+      tags: [biometrics]
+      parameters:
+        - name: raw_workout_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Processing status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Upload not found or not owned by caller
+
+components:
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Firebase ID Token (obtained via Firebase Auth SDK)
+
+  responses:
+    Unauthorized:
+      description: Missing or invalid Firebase ID token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Authenticated user does not have admin role
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+
+    # ── Entities ──────────────────────────────────────────────────────────────
+
+    InviteCode:
+      type: object
+      required: [code, issued_at, issued_by, expires_at]
+      properties:
+        code:
+          type: string
+          example: x7k2-9f3p-q1mw
+          description: 12-char human-typeable code
+        issued_at:
+          type: string
+          format: date-time
+        issued_by:
+          type: string
+          description: uid of admin who issued this code
+        note:
+          type: string
+          nullable: true
+          description: Human note about who this invite is for
+        used_by:
+          type: string
+          nullable: true
+          description: uid of user who consumed the code; null if unused
+        used_at:
+          type: string
+          format: date-time
+          nullable: true
+        expires_at:
+          type: string
+          format: date-time
+
+    User:
+      type: object
+      required: [uid, username, display_name, email, language, watch_vendors, pain_flag_hard_block, rule_strictness, created_at]
+      properties:
+        uid:
+          type: string
+        username:
+          type: string
+          pattern: '^[a-z][a-z0-9_-]{1,18}[a-z0-9]$'
+        display_name:
+          type: string
+        email:
+          type: string
+          format: email
+        language:
+          type: string
+          enum: [uk, en]
+        watch_vendors:
+          type: array
+          items:
+            type: string
+        bio:
+          type: string
+          nullable: true
+        age_group:
+          type: string
+          nullable: true
+          enum: [open, masters, masters35, masters40, masters45, masters50]
+        location_country:
+          type: string
+          nullable: true
+        invited_by:
+          type: string
+          nullable: true
+        pain_flag_hard_block:
+          type: boolean
+        rule_strictness:
+          type: string
+          enum: [strict, advisory]
+        created_at:
+          type: string
+          format: date-time
+
+    Session:
+      type: object
+      required: [day_num, date, pain_flag, spine_flag, lifts, source, created_at, updated_at]
+      properties:
+        day_num:
+          type: integer
+          minimum: 1
+        date:
+          type: string
+          format: date-time
+        warmup:
+          type: string
+          nullable: true
+        wod:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        pain_flag:
+          type: boolean
+        spine_flag:
+          type: boolean
+        symptom_notes:
+          type: string
+          nullable: true
+        lifts:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/SessionLiftEntry'
+          description: Keys are canonical lift IDs (e.g. back_squat)
+        source:
+          type: string
+          enum: [mcp_chat, migration, manual]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    SessionLiftEntry:
+      type: object
+      required: [sets, pain_noted, override]
+      properties:
+        sets:
+          type: array
+          items:
+            $ref: '#/components/schemas/LiftSet'
+        pain_noted:
+          type: boolean
+        override:
+          type: boolean
+          description: User explicitly overrode a pain-block for this lift
+
+    LiftSet:
+      type: object
+      required: [weight_kg, reps]
+      properties:
+        weight_kg:
+          type: number
+          format: float
+        reps:
+          type: integer
+
+    Lift:
+      type: object
+      required: [lift_id, display_name_en, aliases, weight_kg, rep_target, rule_status, sessions_at_current_weight, pr_weight_kg, pr_date, pr_day_num, pain_block_remaining, last_session_day_num, created_at, updated_at]
+      properties:
+        lift_id:
+          type: string
+          example: back_squat
+        display_name_en:
+          type: string
+          example: Back Squat
+        aliases:
+          type: array
+          items:
+            type: string
+          example: ["присідання", "squat"]
+        weight_kg:
+          type: number
+          format: float
+        rep_target:
+          type: integer
+          enum: [10, 15, 20]
+        rule_status:
+          type: string
+          enum: [building, controlled, ready_to_progress]
+        sessions_at_current_weight:
+          type: integer
+        pr_weight_kg:
+          type: number
+          format: float
+        pr_date:
+          type: string
+          format: date-time
+        pr_day_num:
+          type: integer
+        last_pain_day_num:
+          type: integer
+          nullable: true
+        pain_block_remaining:
+          type: integer
+          enum: [0, 1, 2]
+        last_session_day_num:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Biometrics:
+      type: object
+      required: [date, source, created_at]
+      properties:
+        date:
+          type: string
+          format: date
+          example: "2024-03-15"
+        source:
+          type: string
+          enum: [suunto, garmin, polar, apple_health, manual]
+        hrv_rmssd:
+          type: number
+          nullable: true
+        sleep_hours:
+          type: number
+          nullable: true
+        sleep_quality_score:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 100
+        recovery_score:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 100
+        resting_hr_bpm:
+          type: number
+          nullable: true
+        raw_workout_id:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    RawWorkout:
+      type: object
+      required: [doc_id, uid, vendor, file_name, storage_path, processed, created_at]
+      properties:
+        doc_id:
+          type: string
+        uid:
+          type: string
+        vendor:
+          type: string
+          enum: [suunto, garmin, polar]
+        file_name:
+          type: string
+        storage_path:
+          type: string
+          example: gs://bucket/uploads/uid123/2024-03-15.fit
+        processed:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    Sharing:
+      type: object
+      required: [uid, username, is_public, updated_at]
+      properties:
+        uid:
+          type: string
+        username:
+          type: string
+        is_public:
+          type: boolean
+        field_display_name:
+          type: boolean
+          default: false
+        field_bio:
+          type: boolean
+          default: false
+        field_total_sessions:
+          type: boolean
+          default: false
+        field_sessions_per_week_avg:
+          type: boolean
+          default: false
+        field_current_lifts:
+          type: boolean
+          default: false
+        field_all_time_prs:
+          type: boolean
+          default: false
+        field_age_group:
+          type: boolean
+          default: false
+        field_location:
+          type: boolean
+          default: false
+        field_streak_days_since_last_pain:
+          type: boolean
+          default: false
+        updated_at:
+          type: string
+          format: date-time
+
+    PublicProfile:
+      type: object
+      required: [username, generated_at]
+      properties:
+        username:
+          type: string
+        display_name:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        total_sessions:
+          type: integer
+          nullable: true
+        sessions_per_week_avg:
+          type: number
+          nullable: true
+        current_lifts:
+          type: object
+          nullable: true
+          additionalProperties:
+            $ref: '#/components/schemas/PublicLiftEntry'
+        all_time_prs:
+          type: object
+          nullable: true
+          additionalProperties:
+            $ref: '#/components/schemas/PublicPrEntry'
+        age_group:
+          type: string
+          nullable: true
+        generated_at:
+          type: string
+          format: date-time
+
+    PublicLiftEntry:
+      type: object
+      required: [weight_kg, rule_status]
+      properties:
+        weight_kg:
+          type: number
+        rule_status:
+          type: string
+          enum: [building, controlled, ready_to_progress]
+
+    PublicPrEntry:
+      type: object
+      required: [weight_kg]
+      properties:
+        weight_kg:
+          type: number
+
+    Admin:
+      type: object
+      required: [uid, added_at, added_by]
+      properties:
+        uid:
+          type: string
+        added_at:
+          type: string
+          format: date-time
+        added_by:
+          type: string
+
+    McpToken:
+      type: object
+      required: [uid, issued_at]
+      properties:
+        uid:
+          type: string
+        issued_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+        rotated_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    McpAudit:
+      type: object
+      required: [token_id_prefix, uid, tool, ts]
+      properties:
+        token_id_prefix:
+          type: string
+          description: First 8 chars of token only — full token is never logged
+        uid:
+          type: string
+        tool:
+          type: string
+        ts:
+          type: string
+          format: date-time
+
+    Username:
+      type: object
+      required: [uid]
+      properties:
+        uid:
+          type: string
+
+    # ── API-only DTOs ──────────────────────────────────────────────────────────
+
+    CreateInviteRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          nullable: true
+          description: Who this invite is for (stored as-is in invite_codes)
+        expires_in_days:
+          type: integer
+          default: 14
+          minimum: 1
+          maximum: 90
+
+    McpTokenRotateResponse:
+      type: object
+      required: [mcp_url]
+      properties:
+        mcp_url:
+          type: string
+          example: https://mcp.your-domain.com/u/Abc123...
+          description: Full MCP server URL; paste into Claude Desktop config
+
+    BiometricsUploadRequest:
+      type: object
+      required: [file, vendor]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: FIT or activity file (max 50 MB)
+        vendor:
+          type: string
+          enum: [suunto, garmin, polar]
+
+    BiometricsUploadResponse:
+      type: object
+      required: [raw_workout_id, status]
+      properties:
+        raw_workout_id:
+          type: string
+          description: Document ID in /users/{uid}/raw_workouts
+        status:
+          type: string
+          enum: [queued]
+
+    UploadStatus:
+      type: object
+      required: [raw_workout_id, processed]
+      properties:
+        raw_workout_id:
+          type: string
+        processed:
+          type: boolean
+        biometrics_date:
+          type: string
+          format: date
+          nullable: true
+          description: Date of the canonical biometrics document written, if processed
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string

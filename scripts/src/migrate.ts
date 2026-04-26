@@ -16,7 +16,7 @@ import { initializeApp, cert, type ServiceAccount } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type WriteBatch } from 'firebase-admin/firestore';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { SessionDocument, SessionLiftEntry, UserDocument, UsernameDocument } from '@training-log/types';
+import type { SessionDocument, SessionLiftEntry, UserDocument, UsernameDocument } from '@strict-press/types';
 import { parseJournalEntry, isTrainingEntry } from './html-parser.js';
 import { resolveCanonicalLiftId } from './aliases.js';
 import { buildLiftDocument, type LiftAccumulator } from './lift-state.js';
