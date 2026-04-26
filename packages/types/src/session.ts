@@ -11,7 +11,7 @@ export interface SessionLiftEntry {
   override: boolean;
 }
 
-export type SessionSource = 'mcp_chat' | 'migration' | 'manual';
+export type SessionSource = 'mcp_chat' | 'migration' | 'manual' | 'rest_api';
 
 export interface SessionDocument {
   day_num: number;
