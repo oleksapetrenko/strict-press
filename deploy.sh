@@ -105,7 +105,7 @@ deploy_web() {
     exit 1
   fi
 
-  run npm run build --workspace=@training-log/web
+  run npm run build --workspace=@strict-press/web
 
   info "Deploying to Firebase Hosting…"
   run firebase deploy \
@@ -119,11 +119,12 @@ deploy_web() {
 deploy_mcp() {
   info "Building and pushing MCP server image…"
 
-  # Build from repo root so the Dockerfile can reach packages/types and packages/protocol
+  # cloudbuild.yaml passes the image tag as a substitution so the Dockerfile
+  # can be in packages/mcp-server/ while the build context is the repo root
   run gcloud builds submit . \
     --project "$PROJECT" \
-    --tag "$MCP_IMAGE" \
-    --dockerfile packages/mcp-server/Dockerfile
+    --config cloudbuild.yaml \
+    --substitutions "_IMAGE=${MCP_IMAGE}"
 
   info "Deploying MCP server to Cloud Run (${REGION})…"
   run gcloud run deploy "$MCP_SERVICE" \
