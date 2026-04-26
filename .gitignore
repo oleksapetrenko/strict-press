@@ -1,0 +1,20 @@
+node_modules/
+dist/
+*.local
+
+# Firebase
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+# Service account keys — never commit
+*-firebase-adminsdk-*.json
+*.serviceAccount.json
+
+# Apple Journal export — personal data
+AppleJournalEntries.zip
+AppleJournalEntries/
+
+# OS
+.DS_Store

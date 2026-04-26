@@ -1,0 +1,11 @@
+{
+  "name": "training-log-mcp",
+  "private": true,
+  "workspaces": ["packages/*", "scripts", "tests/*"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "typecheck": "npm run typecheck -ws --if-present",
+    "test:rules": "npm run test --workspace=tests/security-rules",
+    "emulators": "firebase emulators:start --only firestore"
+  }
+}

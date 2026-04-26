@@ -1,0 +1,62 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // ── User data tree (private — owner only) ─────────────────────────────
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+
+      match /{collection}/{docId=**} {
+        allow read, write: if isOwner(uid);
+      }
+    }
+
+    // ── Public profiles (world-readable, function-write-only) ─────────────
+    match /public_profiles/{username} {
+      allow read:  if true;
+      allow write: if false;
+    }
+
+    // ── Username namespace (world-readable, function-write-only) ──────────
+    match /usernames/{username} {
+      allow read:  if true;
+      allow write: if false;
+    }
+
+    // ── Invite codes ──────────────────────────────────────────────────────
+    match /invite_codes/{code} {
+      allow get:   if true;          // anonymous get-by-id for signup validation
+      allow list:  if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // ── Admins ────────────────────────────────────────────────────────────
+    match /admins/{uid} {
+      allow read:  if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // ── MCP tokens (admin SDK only) ───────────────────────────────────────
+    match /mcp_tokens/{token} {
+      allow read, write: if false;
+    }
+
+    // ── MCP audit log (admin SDK only) ────────────────────────────────────
+    match /mcp_audit/{docId} {
+      allow read, write: if false;
+    }
+  }
+}
