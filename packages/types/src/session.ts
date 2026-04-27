@@ -7,11 +7,11 @@ export interface LiftSet {
 
 export interface SessionLiftEntry {
   sets: LiftSet[];
-  pain_noted: boolean;
-  override: boolean;
+  pain_noted?: boolean;
+  override?: boolean;
 }
 
-export type SessionSource = 'mcp_chat' | 'migration' | 'manual' | 'rest_api';
+export type SessionSource = 'mcp_chat' | 'migration' | 'ai_migration' | 'manual' | 'rest_api';
 
 export interface SessionDocument {
   day_num: number;

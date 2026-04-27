@@ -9,7 +9,7 @@
   let error = '';
 
   onMount(async () => {
-    if (!$user) return;
+    if (!$user) { loading = false; return; }
     try {
       const result = await getTodaySession($user.uid);
       if (result) {

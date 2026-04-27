@@ -5,7 +5,7 @@
 
 ## Description
 
-A Claude-mediated fitness training log that replaces Apple Journal. Athletes describe sessions in natural language via Claude Desktop; Claude parses and validates against a training protocol (Elite S&C Coach rules), writes structured data to Firestore via an MCP server, and a SvelteKit web app visualizes the data. An invite-only community lets athletes compare public profiles.
+A Claude-mediated fitness training log that replaces Apple Journal. Athletes describe sessions in natural language via Claude Desktop; Claude normalizes the data and writes it to Firestore via an MCP server. The MCP server is a data gateway — coaching rules and protocol reasoning live in Claude's system prompt, not the application. A SvelteKit web app provides analytics, data verification, and lift history visualization. An invite-only community lets athletes compare public profiles.
 
 ## User Stories
 
@@ -69,14 +69,14 @@ A Claude-mediated fitness training log that replaces Apple Journal. Athletes des
 ## Functional Requirements
 
 - System MUST store all training data under `/users/{uid}/...` so that no document is readable by anyone other than its owner
-- System MUST enforce training protocol rules (10/15/20 progression, no-GHD, pain-flag blocking) at the MCP tool level, not just the UI
-- System MUST hard-block heavy lifts (>70% PR) for 2 sessions after any session containing a 💢 pain flag
+- System MUST record training data faithfully as provided; coaching protocol rules are the responsibility of Claude's system prompt, not the application layer
+- System MUST store `pain_flag`, `spine_flag`, and `pain_noted` as session/lift metadata for Claude's contextual reasoning — never as application gates that block writes
 - System MUST copy opted-in public data to `/public_profiles/{username}` via a Cloud Function and never expose it directly from the private user tree
 - System MUST enforce invite-only signup: every new account requires a valid, unexpired, unused invite code
 - System MUST resolve MCP connection tokens to a specific user uid, scoping all Firestore operations to that uid
 - System MUST log every MCP tool call with `{token_id_prefix, uid, tool, ts}` — the full token must never appear in logs
 
-- User MUST confirm pain-flag status before the MCP tool accepts a session with heavy lifts after a recent injury flag
+- User describes sessions in natural language; Claude applies coaching context (pain history, progression state) from previously stored data before calling the MCP write tool
 - User MUST explicitly opt in to each public field; new accounts default to `is_public: false`
 - User MUST provide a valid invite code during signup
 - User CAN rotate their MCP token from the web app settings

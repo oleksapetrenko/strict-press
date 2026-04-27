@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveAlias, isGhdBlocked, getAliasesForLift } from '../src/aliases';
+import { resolveAlias, getAliasesForLift } from '../src/aliases';
 
 describe('resolveAlias', () => {
   it('resolves canonical English IDs unchanged', () => {
@@ -57,23 +57,6 @@ describe('resolveAlias', () => {
     expect(resolveAlias('ghd')).toBe('glute_ham_raise');
     expect(resolveAlias('ghd situp')).toBe('glute_ham_raise');
     expect(resolveAlias('Glute Ham Developer (GHD) Sit-up'.toLowerCase())).toBe('glute_ham_raise');
-  });
-});
-
-describe('isGhdBlocked', () => {
-  it('blocks glute_ham_raise canonical ID', () => {
-    expect(isGhdBlocked('glute_ham_raise')).toBe(true);
-  });
-
-  it('blocks any canonical ID containing "ghd"', () => {
-    expect(isGhdBlocked('ghd_situp')).toBe(true);
-    expect(isGhdBlocked('ghd_back_extension')).toBe(true);
-  });
-
-  it('does not block unrelated lifts', () => {
-    expect(isGhdBlocked('back_squat')).toBe(false);
-    expect(isGhdBlocked('deadlift')).toBe(false);
-    expect(isGhdBlocked('overhead_press')).toBe(false);
   });
 });
 

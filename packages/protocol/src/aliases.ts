@@ -9,7 +9,6 @@ export const LIFT_DISPLAY_NAMES: Record<string, string> = {
   clean: 'Clean',
   snatch: 'Snatch',
   romanian_deadlift: 'Romanian Deadlift',
-  // GHD — present in historical data (Day 88), always blocked on write
   glute_ham_raise: 'Glute Ham Raise (GHD)',
 };
 
@@ -52,7 +51,6 @@ export const LIFT_ALIASES: Record<string, string[]> = {
   romanian_deadlift: [
     'румунська тяга', 'rdl', 'romanian deadlift',
   ],
-  // GHD — blocked on MCP write; present in migration data
   glute_ham_raise: [
     'ghd', 'ghd situp', 'ghd sit-up', 'ghd sit up',
     'glute ham raise', 'glute-ham raise',
@@ -82,9 +80,3 @@ export function getAliasesForLift(canonicalId: string): string[] {
   return LIFT_ALIASES[canonicalId] ?? [];
 }
 
-// Canonical IDs that must never be written via the MCP log_session tool.
-const GHD_BLOCKED_IDS = new Set(['glute_ham_raise']);
-
-export function isGhdBlocked(canonicalId: string): boolean {
-  return GHD_BLOCKED_IDS.has(canonicalId) || canonicalId.includes('ghd');
-}

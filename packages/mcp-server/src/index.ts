@@ -60,9 +60,7 @@ app.post('/u/:token/log', async (req, res) => {
   const result = await logSession(uid, token.slice(0, 8), parsed.data, 'rest_api');
 
   if (!result.ok) {
-    const status =
-      result.error_code === 'DAY_NUM_COLLISION' ? 409 : 422;
-    res.status(status).json(result);
+    res.status(409).json(result);
     return;
   }
 

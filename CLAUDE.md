@@ -36,7 +36,7 @@ A Claude-mediated fitness training log. Users describe sessions in natural langu
 
 ### Three non-negotiable design choices
 
-1. **MCP server is the policy enforcer.** Tool descriptions encode the protocol rules (10/15/20 progression, no-GHD, pain-flag blocking). Rules are enforced at the data boundary, not hoped for.
+1. **MCP server is the data gateway, not a policy enforcer.** The application records training data faithfully. `pain_flag`, `spine_flag`, and `pain_noted` on lift entries are stored as metadata — they are context for Claude's coaching reasoning, not application gates. Coaching rules (progression, pain interpretation, GHD avoidance) live in Claude's system prompt, not the application code.
 
 2. **Biometrics are vendor-agnostic.** Every biometric record has a `source` field; canonical schema is identical regardless of vendor. Swap or combine watches without migration.
 
@@ -138,7 +138,7 @@ MVP for inviting the first other user: end of Phase 6. Public social comparison:
 - New users default to `is_public: false` — must opt-in explicitly to appear on `/community`
 - Invite expiry default: 14 days
 - Username constraints: 3–20 chars, alphanumeric + dash + underscore, lowercase, must start with a letter
-- Pain-flag escalation: hard-block heavy lifts (>70% PR) for 2 sessions after any 💢; override flag preserved
+- Pain-flag: stored as session metadata (`pain_flag`, `spine_flag`, `pain_noted` per lift); Claude uses this context when reasoning about subsequent sessions — the application never blocks writes based on pain state
 - Bilingual lift names: aliases in lift document; parser maps to canonical EN id
 
 ---

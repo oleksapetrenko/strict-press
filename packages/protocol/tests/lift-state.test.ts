@@ -27,7 +27,6 @@ function baseState(overrides: Partial<LiftState> = {}): LiftState {
     pr_date: D1,
     pr_day_num: 1,
     last_pain_day_num: null,
-    pain_block_remaining: 0,
     last_session_day_num: 1,
     created_at: D1,
     ...overrides,
@@ -186,60 +185,29 @@ describe('computeLiftUpdate: sessions_at_current_weight', () => {
   });
 });
 
-// ── computeLiftUpdate — pain block ────────────────────────────────────────────
+// ── computeLiftUpdate — pain tracking ────────────────────────────────────────
 
-describe('computeLiftUpdate: pain block', () => {
-  it('sets pain_block_remaining to 2 when session has pain flag', () => {
+describe('computeLiftUpdate: pain tracking', () => {
+  it('records last_pain_day_num when session has pain flag', () => {
     const result = computeLiftUpdate(
-      baseState({ pain_block_remaining: 0 }),
+      baseState({ last_pain_day_num: null }),
       { sets: sets([80, 10]) },
-      2, D2, true, // painFlag = true
+      2, D2, true,
     );
-    expect(result.pain_block_remaining).toBe(2);
     expect(result.last_pain_day_num).toBe(2);
   });
 
-  it('decrements pain_block_remaining on a clean session', () => {
+  it('does not update last_pain_day_num on a clean session', () => {
     const result = computeLiftUpdate(
-      baseState({ pain_block_remaining: 2, last_pain_day_num: 1 }),
+      baseState({ last_pain_day_num: 1 }),
       { sets: sets([80, 10]) },
       2, D2, false,
     );
-    expect(result.pain_block_remaining).toBe(1);
-    expect(result.last_pain_day_num).toBe(1); // unchanged
+    expect(result.last_pain_day_num).toBe(1);
   });
 
-  it('decrements from 1 to 0 on second clean session', () => {
-    const result = computeLiftUpdate(
-      baseState({ pain_block_remaining: 1, last_pain_day_num: 1 }),
-      { sets: sets([80, 10]) },
-      3, D3, false,
-    );
-    expect(result.pain_block_remaining).toBe(0);
-  });
-
-  it('does not go below 0', () => {
-    const result = computeLiftUpdate(
-      baseState({ pain_block_remaining: 0 }),
-      { sets: sets([80, 10]) },
-      2, D2, false,
-    );
-    expect(result.pain_block_remaining).toBe(0);
-  });
-
-  it('resets block to 2 if pain occurs again during existing block', () => {
-    const result = computeLiftUpdate(
-      baseState({ pain_block_remaining: 1, last_pain_day_num: 1 }),
-      { sets: sets([80, 10]) },
-      3, D3, true, // pain again
-    );
-    expect(result.pain_block_remaining).toBe(2);
-    expect(result.last_pain_day_num).toBe(3);
-  });
-
-  it('initialises pain state for a new lift with pain', () => {
+  it('initialises last_pain_day_num for a new lift with pain', () => {
     const result = computeLiftUpdate(null, { sets: sets([80, 10]) }, 1, D1, true);
-    expect(result.pain_block_remaining).toBe(2);
     expect(result.last_pain_day_num).toBe(1);
   });
 });

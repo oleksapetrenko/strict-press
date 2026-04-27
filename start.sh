@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Firebase emulator requires Java 11+; use Corretto 25 if available
+CORRETTO25="/Library/Java/JavaVirtualMachines/amazon-corretto-25.jdk/Contents/Home"
+if [ -d "$CORRETTO25" ]; then
+  export JAVA_HOME="$CORRETTO25"
+fi
+
 PIDS_DIR=".pids"
 mkdir -p "$PIDS_DIR"
 

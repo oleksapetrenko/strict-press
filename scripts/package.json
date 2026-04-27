@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "migrate": "ts-node src/migrate.ts",
     "mint-token": "ts-node src/mint-token.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

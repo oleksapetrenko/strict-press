@@ -18,6 +18,10 @@ ui-debug.log
 AppleJournalEntries.zip
 AppleJournalEntries/
 
+# Session dump files — personal training data
+sessions-raw.json
+sessions-normalized.json
+
 # Local dev runtime
 .pids/
 

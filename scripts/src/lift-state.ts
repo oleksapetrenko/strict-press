@@ -1,7 +1,6 @@
 import type { Timestamp } from 'firebase-admin/firestore';
 import type { LiftDocument } from '@strict-press/types';
-import { inferRepTarget, computeRuleStatus } from '@strict-press/protocol';
-import { LIFT_DISPLAY_NAMES, getAliasesForLift } from './aliases';
+import { inferRepTarget, computeRuleStatus, LIFT_DISPLAY_NAMES, getAliasesForLift } from '@strict-press/protocol';
 
 export interface LiftSetRecord {
   weight_kg: number;
@@ -50,12 +49,6 @@ export function buildLiftDocument(acc: LiftAccumulator, serverTimestamp: Timesta
     ? painSessions[painSessions.length - 1].day_num
     : null;
 
-  let painBlockRemaining: 0 | 1 | 2 = 0;
-  if (lastPainDayNum !== null) {
-    const sessionsSincePain = sorted.filter(s => !s.pain_flag && s.day_num > lastPainDayNum).length;
-    painBlockRemaining = Math.min(2, Math.max(0, 2 - sessionsSincePain)) as 0 | 1 | 2;
-  }
-
   const reversedIdx = [...sorted].reverse().findIndex(
     s => s.sets.some(x => x.weight_kg !== latestWeight && x.weight_kg > 0),
   );
@@ -73,7 +66,6 @@ export function buildLiftDocument(acc: LiftAccumulator, serverTimestamp: Timesta
     pr_date: prDate,
     pr_day_num: prDayNum,
     last_pain_day_num: lastPainDayNum,
-    pain_block_remaining: painBlockRemaining,
     last_session_day_num: latest.day_num,
     created_at: sorted[0].date,
     updated_at: serverTimestamp,

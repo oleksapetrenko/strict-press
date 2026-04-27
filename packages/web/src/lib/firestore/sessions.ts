@@ -12,8 +12,8 @@ export interface LiftSet {
 
 export interface SessionLiftEntry {
   sets: LiftSet[];
-  pain_noted: boolean;
-  override: boolean;
+  pain_noted?: boolean;
+  override?: boolean;
 }
 
 export interface Session {

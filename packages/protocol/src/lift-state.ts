@@ -1,6 +1,5 @@
 export type RepTarget = 10 | 15 | 20;
 export type RuleStatus = 'building' | 'controlled' | 'ready_to_progress';
-export type PainBlockRemaining = 0 | 1 | 2;
 
 export interface LiftSetRecord {
   weight_kg: number;
@@ -21,7 +20,6 @@ export interface LiftState {
   pr_date: Date;
   pr_day_num: number;
   last_pain_day_num: number | null;
-  pain_block_remaining: PainBlockRemaining;
   last_session_day_num: number;
   created_at: Date;
 }
@@ -95,15 +93,8 @@ export function computeLiftUpdate(
 
   // Pain state
   let lastPainDayNum: number | null = existing?.last_pain_day_num ?? null;
-  let painBlockRemaining: PainBlockRemaining = existing?.pain_block_remaining ?? 0;
-
   if (painFlag) {
-    // New pain event — reset block to max
     lastPainDayNum = dayNum;
-    painBlockRemaining = 2;
-  } else if (painBlockRemaining > 0) {
-    // Clean session — decrement remaining block
-    painBlockRemaining = Math.max(0, painBlockRemaining - 1) as PainBlockRemaining;
   }
 
   return {
@@ -115,7 +106,6 @@ export function computeLiftUpdate(
     pr_date: prDate,
     pr_day_num: prDayNum,
     last_pain_day_num: lastPainDayNum,
-    pain_block_remaining: painBlockRemaining,
     last_session_day_num: dayNum,
     created_at: existing?.created_at ?? sessionDate,
     isNew: existing === null,

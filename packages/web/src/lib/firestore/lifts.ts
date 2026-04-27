@@ -13,7 +13,6 @@ export interface Lift {
   pr_date: Date;
   pr_day_num: number;
   last_pain_day_num: number | null;
-  pain_block_remaining: 0 | 1 | 2;
   last_session_day_num: number;
   created_at: Date;
   updated_at: Date;
@@ -32,7 +31,6 @@ function toLift(data: Record<string, unknown>): Lift {
     pr_date: (data.pr_date as Timestamp).toDate(),
     pr_day_num: data.pr_day_num as number,
     last_pain_day_num: (data.last_pain_day_num as number | null) ?? null,
-    pain_block_remaining: data.pain_block_remaining as 0 | 1 | 2,
     last_session_day_num: data.last_session_day_num as number,
     created_at: (data.created_at as Timestamp).toDate(),
     updated_at: (data.updated_at as Timestamp).toDate(),

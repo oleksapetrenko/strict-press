@@ -2,11 +2,11 @@
 
 **Goal:** Replace Apple Journal with a Claude-mediated logging system. Conversations write to Firestore, a web app visualizes the data, biometric data from a wearable enriches each session, and a small invite-only community can compare public profiles.
 
-**Core principle:** The protocol document (Elite S&C Coach prompt) is the system's brain. Every component — chat, parser, Firestore schema, dashboard — exists to enforce or surface what's already encoded there. The 10/15/20 progression rule, no-GHD constraint, and 💢 pain-flag pattern are not features added on top; they are the spine of the data model.
+**Core principle:** The system is a **data collection layer**. It records training sessions exactly as provided and exposes the data to Claude for AI-mediated reasoning. Coaching rules — progression decisions, pain-flag interpretation, GHD avoidance, protocol adherence — belong in Claude's reasoning layer (the Elite S&C Coach system prompt), not in the application. The MCP server writes faithfully; Claude decides what to write.
 
 **Three foundational design choices flow from this:**
 
-1. **The MCP server is the policy enforcer.** Tool descriptions are read by Claude on every conversation. Encoding "do not log GHD; refuse if `pain_flag` was set in the previous 3 sessions for squat or deadlift" *as the tool description* means the protocol is enforced at the data boundary, not just hoped for.
+1. **The MCP server is the data gateway, not a policy enforcer.** Tool descriptions describe what data to provide; Claude applies the coaching rules in its own reasoning before calling the tool. `pain_flag`, `spine_flag`, and `pain_noted` are stored as metadata that Claude reads on subsequent sessions — not as application gates that block writes. This keeps coaching logic in the one place it belongs: Claude's system prompt.
 
 2. **Biometrics are vendor-agnostic.** A `source` field on every biometric record identifies the vendor; the canonical schema is the same shape regardless. Swap watches later without migration; run two watches in parallel without conflict.
 

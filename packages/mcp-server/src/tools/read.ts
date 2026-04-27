@@ -132,11 +132,10 @@ For full content of a session, follow up with get_session.`,
   // ── get_lift ───────────────────────────────────────────────────────────────
 
   server.registerTool('get_lift', {
-    description: `Retrieve the current state of a specific lift — weight, rep target, rule status, PR, pain block.
+    description: `Retrieve the current state of a specific lift — weight, rep target, rule status, PR, and pain history.
 Accepts both canonical English IDs (e.g. "back_squat") and any registered alias in English or Ukrainian
 (e.g. "squat", "присідання", "станова", "bench", "ohp").
 Rule status values: building = working towards rep target; controlled = hitting rep target; ready_to_progress = max reps ≥ 20, increase weight next session.
-pain_block_remaining: 0 = no block; 1–2 = heavy lifts (>70% PR) blocked for that many sessions after a 💢 pain flag.
 Use this when the athlete asks: "what's my current squat?", "am I ready to progress on deadlift?", "what's my bench press PR?".`,
     inputSchema: {
       lift_name: z.string().describe('Canonical English ID or any alias (Ukrainian or English). E.g. "back_squat", "squat", "присідання", "станова"'),
@@ -167,7 +166,6 @@ Use this when the athlete asks: "what's my current squat?", "am I ready to progr
           pr_day_num: d.pr_day_num,
           pr_date: tsToIso(d.pr_date),
           last_pain_day_num: d.last_pain_day_num,
-          pain_block_remaining: d.pain_block_remaining,
           last_session_day_num: d.last_session_day_num,
         }, null, 2),
       }],
@@ -178,7 +176,7 @@ Use this when the athlete asks: "what's my current squat?", "am I ready to progr
 
   server.registerTool('list_lifts', {
     description: `List all lifts tracked for this athlete with their current state.
-Returns weight_kg, rep_target, rule_status, pr_weight_kg, and pain_block_remaining for each lift.
+Returns weight_kg, rep_target, rule_status, pr_weight_kg, and last_pain_day_num for each lift.
 Use this to give an overview: "show me all my current lifts", "what lifts am I tracking?", "where am I on each movement?".`,
     inputSchema: {},
   }, async () => {
@@ -193,7 +191,7 @@ Use this to give an overview: "show me all my current lifts", "what lifts am I t
         rep_target: d.rep_target,
         rule_status: d.rule_status,
         pr_weight_kg: d.pr_weight_kg,
-        pain_block_remaining: d.pain_block_remaining,
+        last_pain_day_num: d.last_pain_day_num,
         last_session_day_num: d.last_session_day_num,
       };
     });
