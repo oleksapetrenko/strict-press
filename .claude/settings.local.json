@@ -1,4 +1,8 @@
 {
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
   "permissions": {
     "allow": [
       "Bash(bash /Users/opetre/Projects/GMS/training-log-mcp/.claude/skills/ba-tasks-creator/scripts/get-id.sh /Users/opetre/Projects/GMS/training-log-mcp/.sdlc-cgen/breakdown)",
@@ -10,7 +14,11 @@
       "Bash(node *)",
       "Bash(npm install *)",
       "Bash(git add *)",
-      "Bash(git commit -m ' *)"
+      "Bash(git commit -m ' *)",
+      "Bash(git commit -m 'Fix Dockerfile workspace names and abort deploy on build failure *)",
+      "Bash(npx tsc *)",
+      "Bash(./load-dump.sh *)",
+      "Bash(npm test *)"
     ]
   }
 }
