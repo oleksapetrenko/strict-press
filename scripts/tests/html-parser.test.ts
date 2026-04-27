@@ -141,13 +141,11 @@ describe('extractLifts', () => {
     ]);
   });
 
-  it('falls back to full stripped line as name when no English name in parens', () => {
-    // No English in parens → name = line.replace(WEIGHT_RE, '').replace(cleanup).trim()
-    // "Станова 100 кг 5 разів" → strips "100 кг" → "Станова  5 разів"
+  it('uses text before the weight as name (not the stripped remainder)', () => {
     const lines = ['Станова 100 кг 5 разів'];
     const lifts = extractLifts(lines);
     expect(lifts).toHaveLength(1);
-    expect(lifts[0].raw_name).toBe('Станова  5 разів');
+    expect(lifts[0].raw_name).toBe('Станова');
     expect(lifts[0].weight_kg).toBe(100);
   });
 
@@ -186,5 +184,46 @@ describe('extractLifts', () => {
     const lines = ['OHP (Overhead Press) 82.5 кг (5-5-5)'];
     const lifts = extractLifts(lines);
     expect(lifts[0].weight_kg).toBe(82.5);
+  });
+
+  it('strips trailing rep-target annotation from inline lift line', () => {
+    // "Жим штанги на лавці: 70 кг 10 разів" — name is before the weight, not after
+    const lines = ['Жим штанги на лавці: 70 кг 10 разів'];
+    const lifts = extractLifts(lines);
+    expect(lifts).toHaveLength(1);
+    expect(lifts[0].raw_name).toBe('Жим штанги на лавці');
+    expect(lifts[0].weight_kg).toBe(70);
+  });
+
+  it('extracts name before en-dash in multi-weight format', () => {
+    // "Присідання Спина – 88 кг (3) :: 92 кг (2) :: 96 кг (1)"
+    const lines = ['Присідання Спина – 88 кг (3) :: 92 кг (2) :: 96 кг (1)'];
+    const lifts = extractLifts(lines);
+    expect(lifts).toHaveLength(1);
+    expect(lifts[0].raw_name).toBe('Присідання Спина');
+    expect(lifts[0].weight_kg).toBe(88);
+  });
+
+  it('skips lift when weight appears at line start (note line)', () => {
+    // "90 кг розминка, перевантажив мʼяз" — weight-first lines are notes, not exercises
+    const lines = ['90 кг розминка, перевантажив мʼяз'];
+    const lifts = extractLifts(lines);
+    expect(lifts).toHaveLength(0);
+  });
+
+  it('does not use a digit-leading line as pending name', () => {
+    // "80 медбол" is a WOD annotation (rep count + modality), not an exercise name
+    const lines = ['80 медбол', '60 кг 5 разів'];
+    const lifts = extractLifts(lines);
+    expect(lifts).toHaveLength(0);
+  });
+
+  it('strips leading rep-count digit from name extracted before weight', () => {
+    // "8 взяття та поштовх 60 кг" — "8" is a rep count, name is "взяття та поштовх"
+    const lines = ['8 взяття та поштовх 60 кг'];
+    const lifts = extractLifts(lines);
+    expect(lifts).toHaveLength(1);
+    expect(lifts[0].raw_name).toBe('взяття та поштовх');
+    expect(lifts[0].weight_kg).toBe(60);
   });
 });

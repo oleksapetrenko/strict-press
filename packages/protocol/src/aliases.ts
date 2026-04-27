@@ -26,7 +26,7 @@ export const LIFT_ALIASES: Record<string, string[]> = {
     'bench press', 'bench', 'жим',
   ],
   overhead_press: [
-    'жим стоячи', 'жим над головою', 'shoulder press',
+    'жим стоячи', 'жим над головою', 'оверхед', 'shoulder press',
     'overhead press', 'ohp', 'strict press', 'press',
   ],
   front_squat: [
@@ -43,7 +43,8 @@ export const LIFT_ALIASES: Record<string, string[]> = {
     'muscle-up', 'muscle up',
   ],
   clean: [
-    'поштовх', 'clean', 'power clean', 'hang clean',
+    'поштовх', 'взяття та поштовх', 'взяття і поштовх',
+    'clean', 'power clean', 'hang clean', 'clean and jerk',
   ],
   snatch: [
     'ривок', 'snatch', 'power snatch', 'hang snatch',

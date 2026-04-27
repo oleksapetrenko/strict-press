@@ -16,6 +16,9 @@ ui-debug.log
 AppleJournalEntries.zip
 AppleJournalEntries/
 
+# Local dev runtime
+.pids/
+
 # OS
 .DS_Store
 .idea/

@@ -61,7 +61,7 @@ function extractText(html: string): string[] {
   return noTags
     .split('\n')
     .map(l => l.trim())
-    .filter(l => l.length > 0);
+    .filter(l => l.length > 1 && !/^[_\s]+$/.test(l));
 }
 
 // ── Section splitter ──────────────────────────────────────────────────────────
@@ -105,8 +105,12 @@ export function extractLifts(strengthLines: string[]): ParsedLift[] {
   for (const line of strengthLines) {
     const weightMatch = WEIGHT_RE.exec(line);
     if (!weightMatch) {
-      // No weight on this line — might be a name-only line (split lift name)
-      if (line.length > 2 && !SECTION_HEADERS.has(line)) {
+      // Skip: standalone rep annotations like (10), (5-5-5), or pure digit/symbol lines
+      if (/^\([\d\s\-]+\)$/.test(line)) continue;
+      if (/^[\d\-\s]+$/.test(line)) continue;
+      // No weight on this line — might be a name-only line (split lift name).
+      // Reject lines starting with digits (rep counts like "80 медбол", "8 взяття…").
+      if (line.length > 2 && !SECTION_HEADERS.has(line) && !/^\d/.test(line)) {
         pendingName = line;
       }
       continue;
@@ -115,11 +119,22 @@ export function extractLifts(strengthLines: string[]): ParsedLift[] {
     const rawKg = weightMatch[1].replace(',', '.');
     const weight = parseFloat(rawKg);
 
-    // Determine name: English in parens preferred, then Ukrainian, then pending
+    // Determine name: English in parens preferred, then pending name, then text before weight.
     const englishMatch = /\(([A-Za-z][^)]+)\)/u.exec(line);
+    const beforeWeight = line
+      .slice(0, weightMatch.index)
+      .replace(/[:()\-\.–—]/g, ' ')
+      .replace(/^\d+\s+/, '')
+      .trim();
     const name = englishMatch
       ? englishMatch[1].replace(/\./g, '').trim()
-      : pendingName ?? line.replace(WEIGHT_RE, '').replace(/[:()\-\.]/g, ' ').trim();
+      : pendingName ?? beforeWeight;
+
+    // Skip if name resolved to something that's clearly garbage (only underscores/digits)
+    if (!name || /^[_\d\s]+$/.test(name)) {
+      pendingName = null;
+      continue;
+    }
 
     lifts.push({
       raw_name: name,
