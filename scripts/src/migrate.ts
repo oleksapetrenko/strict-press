@@ -17,9 +17,9 @@ import { getFirestore, Timestamp, type WriteBatch } from 'firebase-admin/firesto
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { SessionDocument, SessionLiftEntry, UserDocument, UsernameDocument } from '@strict-press/types';
-import { parseJournalEntry, isTrainingEntry } from './html-parser.js';
-import { resolveCanonicalLiftId } from './aliases.js';
-import { buildLiftDocument, type LiftAccumulator } from './lift-state.js';
+import { parseJournalEntry, isTrainingEntry } from './html-parser';
+import { resolveCanonicalLiftId } from './aliases';
+import { buildLiftDocument, type LiftAccumulator } from './lift-state';
 
 interface Args {
   project: string;
@@ -59,6 +59,7 @@ async function migrate(args: Args): Promise<void> {
   const sa = JSON.parse(readFileSync(args.keyFile, 'utf8')) as ServiceAccount;
   initializeApp({ credential: cert(sa), projectId: args.project });
   const db = getFirestore();
+  db.settings({ ignoreUndefinedProperties: true });
   const now = Timestamp.now();
 
   // Collect all training HTML files
