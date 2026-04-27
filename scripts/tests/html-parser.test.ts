@@ -226,4 +226,32 @@ describe('extractLifts', () => {
     expect(lifts[0].raw_name).toBe('взяття та поштовх');
     expect(lifts[0].weight_kg).toBe(60);
   });
+
+  it('extracts English name from parens in a span-split pending name line', () => {
+    // HTML spans split "Фронтальні присідання, на груд (Front Squat). 55 кг (15-5)"
+    // into two lines; English name in parens must be extracted from pendingName
+    const lines = ['Фронтальні присідання, на груд (Front Squat).', '55 кг (15-5)'];
+    const lifts = extractLifts(lines);
+    expect(lifts).toHaveLength(1);
+    expect(lifts[0].raw_name).toBe('Front Squat');
+    expect(lifts[0].weight_kg).toBe(55);
+  });
+
+  it('extracts English name from parens-only pending name line', () => {
+    // "(Shoulder Press)." as standalone line before weight
+    const lines = ['(Shoulder Press).', '60 кг (3-3-3)'];
+    const lifts = extractLifts(lines);
+    expect(lifts).toHaveLength(1);
+    expect(lifts[0].raw_name).toBe('Shoulder Press');
+    expect(lifts[0].weight_kg).toBe(60);
+  });
+
+  it('clears pending name when a digit-leading line intervenes', () => {
+    // "TC 16 хв" sets pendingName; "80 медбол" (digit-leading) must invalidate it
+    // so "8 взяття та поштовх 60 кг" falls back to beforeWeight extraction
+    const lines = ['TC 16 хв', '80 медбол', '8 взяття та поштовх 60 кг'];
+    const lifts = extractLifts(lines);
+    expect(lifts).toHaveLength(1);
+    expect(lifts[0].raw_name).toBe('взяття та поштовх');
+  });
 });

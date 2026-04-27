@@ -110,8 +110,11 @@ export function extractLifts(strengthLines: string[]): ParsedLift[] {
       if (/^[\d\-\s]+$/.test(line)) continue;
       // No weight on this line — might be a name-only line (split lift name).
       // Reject lines starting with digits (rep counts like "80 медбол", "8 взяття…").
+      // Digit-leading lines also invalidate any pending name set by an earlier line.
       if (line.length > 2 && !SECTION_HEADERS.has(line) && !/^\d/.test(line)) {
         pendingName = line;
+      } else if (/^\d/.test(line)) {
+        pendingName = null;
       }
       continue;
     }
@@ -119,8 +122,12 @@ export function extractLifts(strengthLines: string[]): ParsedLift[] {
     const rawKg = weightMatch[1].replace(',', '.');
     const weight = parseFloat(rawKg);
 
-    // Determine name: English in parens preferred, then pending name, then text before weight.
+    // Determine name: English in parens preferred (also checked inside pendingName),
+    // then full pendingName, then text before weight.
     const englishMatch = /\(([A-Za-z][^)]+)\)/u.exec(line);
+    const pendingEnglish = pendingName
+      ? (/\(([A-Za-z][^)]+)\)/u.exec(pendingName)?.[1].replace(/\./g, '').trim() ?? null)
+      : null;
     const beforeWeight = line
       .slice(0, weightMatch.index)
       .replace(/[:()\-\.–—]/g, ' ')
@@ -128,7 +135,7 @@ export function extractLifts(strengthLines: string[]): ParsedLift[] {
       .trim();
     const name = englishMatch
       ? englishMatch[1].replace(/\./g, '').trim()
-      : pendingName ?? beforeWeight;
+      : pendingEnglish ?? pendingName ?? beforeWeight;
 
     // Skip if name resolved to something that's clearly garbage (only underscores/digits)
     if (!name || /^[_\d\s]+$/.test(name)) {
