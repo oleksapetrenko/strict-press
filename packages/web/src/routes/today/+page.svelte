@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { user } from '$lib/stores/auth';
   import { getTodaySession, type Session } from '$lib/firestore/sessions';
+  import AppNav from '$lib/components/AppNav.svelte';
 
   let session: Session | null = null;
   let isToday = false;
@@ -39,11 +40,7 @@
 <svelte:head><title>Today — Training Log</title></svelte:head>
 
 <main>
-  <nav>
-    <a href="/today" class="active">Today</a>
-    <a href="/sessions">Sessions</a>
-    <a href="/lifts">Lifts</a>
-  </nav>
+  <AppNav active="today" />
 
   <div class="content">
     {#if loading}
@@ -56,7 +53,7 @@
     {:else if !session}
       <div class="empty-state">
         <p>No sessions logged yet.</p>
-        <p class="hint">Describe a workout to Claude with the MCP server connected to start logging.</p>
+        <a href="/log" class="cta-btn">Log a session →</a>
       </div>
     {:else}
       <header class="session-header">
@@ -64,15 +61,16 @@
           <span class="day-badge">Day {session.day_num}</span>
           {#if !isToday}
             <span class="no-today-badge">No session today</span>
+            <a href="/log" class="log-today-btn">Log today</a>
           {/if}
         </div>
         <h1>{formatDate(session.date)}</h1>
         <div class="flags">
           {#if session.pain_flag}
-            <span class="flag pain" title="Pain noted">💢 Pain</span>
+            <span class="flag pain" title="Pain noted">Pain</span>
           {/if}
           {#if session.spine_flag}
-            <span class="flag spine" title="Spine issue noted">🔙 Spine</span>
+            <span class="flag spine" title="Spine issue noted">Spine</span>
           {/if}
         </div>
       </header>
@@ -84,11 +82,11 @@
           <h2>Lifts</h2>
           <div class="lift-grid">
             {#each Object.entries(session.lifts) as [liftId, entry]}
-              <div class="lift-card" class:pain-noted={entry.pain_noted}>
+              <a href="/lifts/{liftId}" class="lift-card" class:pain-noted={entry.pain_noted}>
                 <div class="lift-name">
                   {liftId.replace(/_/g, ' ')}
-                  {#if entry.pain_noted}<span class="pain-dot" title="Pain noted on this lift">💢</span>{/if}
-                  {#if entry.override}<span class="override-dot" title="Pain block overridden">⚠️</span>{/if}
+                  {#if entry.pain_noted}<span class="pain-dot" title="Pain noted on this lift">Pain</span>{/if}
+                  {#if entry.override}<span class="override-dot" title="Pain block overridden">Override</span>{/if}
                 </div>
                 <div class="sets">
                   {#each entry.sets as set, i}
@@ -98,7 +96,7 @@
                 <div class="lift-summary">
                   {maxWeight(entry.sets)}kg max · {totalReps(entry.sets)} total reps
                 </div>
-              </div>
+              </a>
             {/each}
           </div>
         </section>
@@ -139,16 +137,19 @@
 <style>
   main { max-width: 720px; margin: 0 auto; padding: 1.5rem 1rem; }
 
-  nav {
-    display: flex;
-    gap: 1.5rem;
-    margin-bottom: 2rem;
-    border-bottom: 1px solid var(--color-border);
-    padding-bottom: 0.75rem;
-  }
 
-  nav a { color: var(--color-muted); font-size: 0.9375rem; }
-  nav a.active { color: var(--color-text); font-weight: 600; }
+
+  .cta-btn {
+    display: inline-block;
+    margin-top: 1rem;
+    padding: 0.5rem 1.25rem;
+    background: var(--color-accent);
+    color: #000;
+    border-radius: var(--radius);
+    font-weight: 600;
+    font-size: 0.9375rem;
+    text-decoration: none;
+  }
 
   .session-header { margin-bottom: 1.5rem; }
 
@@ -190,7 +191,7 @@
   .flag.pain { background: rgba(232, 90, 75, 0.15); color: var(--color-pain); }
   .flag.spine { background: rgba(139, 92, 246, 0.15); color: var(--color-spine); }
 
-  h2 { font-size: 1rem; font-weight: 600; margin: 0 0 0.875rem; color: var(--color-muted); text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.75rem; }
+  h2 { font-size: 0.75rem; font-weight: 600; margin: 0 0 0.875rem; color: var(--color-muted); text-transform: uppercase; letter-spacing: 0.05em; }
 
   .lift-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.75rem; }
 
@@ -199,6 +200,14 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     padding: 0.875rem 1rem;
+  }
+  .lift-grid a.lift-card {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+  }
+  .lift-card:hover {
+    border-color: var(--color-accent);
   }
 
   .lift-card.pain-noted { border-color: rgba(232, 90, 75, 0.4); }
@@ -215,7 +224,17 @@
 
   .lift-summary { font-size: 0.8125rem; color: var(--color-muted); }
 
-  .pain-dot, .override-dot { margin-left: 0.25rem; font-size: 0.8125rem; }
+  .pain-dot, .override-dot { margin-left: 0.25rem; font-size: 0.75rem; color: var(--color-muted); }
+  .log-today-btn {
+    margin-left: auto;
+    background: var(--color-accent);
+    color: #111;
+    border-radius: var(--radius);
+    padding: 0.25rem 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
 
   .text-sections { margin-top: 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
 

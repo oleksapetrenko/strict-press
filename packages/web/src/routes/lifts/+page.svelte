@@ -2,13 +2,14 @@
   import { onMount } from 'svelte';
   import { user } from '$lib/stores/auth';
   import { listLifts, type Lift } from '$lib/firestore/lifts';
+  import AppNav from '$lib/components/AppNav.svelte';
 
   let lifts: Lift[] = [];
   let loading = true;
   let error = '';
 
   onMount(async () => {
-    if (!$user) return;
+    if (!$user) { loading = false; return; }
     try {
       lifts = await listLifts($user.uid);
     } catch (e: unknown) {
@@ -28,11 +29,7 @@
 <svelte:head><title>Lifts — Training Log</title></svelte:head>
 
 <main>
-  <nav>
-    <a href="/today">Today</a>
-    <a href="/sessions">Sessions</a>
-    <a href="/lifts" class="active">Lifts</a>
-  </nav>
+  <AppNav active="lifts" />
 
   <h1>Lifts</h1>
 
@@ -45,21 +42,31 @@
   {:else if lifts.length === 0}
     <div class="empty-state">No lifts logged yet.</div>
   {:else}
-    <div class="lift-list">
+    <div class="lift-list desktop-only">
       {#each lifts as lift}
         <a class="lift-row" href="/lifts/{lift.lift_id}">
           <span class="lift-name">{lift.display_name_en}</span>
           <span class="weight">{lift.weight_kg} kg</span>
-          <span class="rep-target">@ {lift.rep_target} reps</span>
-          <span class="status status-{lift.rule_status}">
-            {STATUS_LABEL[lift.rule_status]}
-          </span>
-          {#if lift.pain_block_remaining > 0}
-            <span class="pain-block" title="Pain block active">💢 ×{lift.pain_block_remaining}</span>
-          {:else}
-            <span></span>
-          {/if}
-          <span class="pr">PR {lift.pr_weight_kg} kg</span>
+          <span class="rep-target">{lift.rep_target} reps</span>
+          <span class="status status-{lift.rule_status}">{STATUS_LABEL[lift.rule_status]}</span>
+          <span class="pr">{lift.pr_weight_kg} kg PR</span>
+          <span class="last-session">Day {lift.last_session_day_num}</span>
+        </a>
+      {/each}
+    </div>
+
+    <div class="lift-cards mobile-only">
+      {#each lifts as lift}
+        <a class="lift-card-mobile" href="/lifts/{lift.lift_id}">
+          <div class="lift-card-row1">
+            <span class="lift-name">{lift.display_name_en}</span>
+            <span class="status status-{lift.rule_status}">{STATUS_LABEL[lift.rule_status]}</span>
+          </div>
+          <div class="lift-card-row2">
+            <span>{lift.weight_kg} kg</span>
+            <span>{lift.rep_target} reps</span>
+            <span>PR {lift.pr_weight_kg} kg</span>
+          </div>
         </a>
       {/each}
     </div>
@@ -69,24 +76,22 @@
 <style>
   main { max-width: 800px; margin: 0 auto; padding: 1.5rem 1rem; }
 
-  nav {
-    display: flex;
-    gap: 1.5rem;
-    margin-bottom: 2rem;
-    border-bottom: 1px solid var(--color-border);
-    padding-bottom: 0.75rem;
-  }
 
-  nav a { color: var(--color-muted); font-size: 0.9375rem; }
-  nav a.active { color: var(--color-text); font-weight: 600; }
+
 
   h1 { font-size: 1.375rem; font-weight: 700; margin: 0 0 1.25rem; }
 
-  .lift-list { display: flex; flex-direction: column; gap: 2px; }
+  .desktop-only { display: flex; flex-direction: column; gap: 2px; }
+  .mobile-only  { display: none; }
+
+  @media (max-width: 639px) {
+    .desktop-only { display: none; }
+    .mobile-only  { display: flex; flex-direction: column; gap: 6px; }
+  }
 
   .lift-row {
     display: grid;
-    grid-template-columns: 1fr 80px 80px 110px 70px 90px;
+    grid-template-columns: 1fr 80px 80px 110px 90px 90px;
     align-items: center;
     gap: 0.75rem;
     padding: 0.75rem 1rem;
@@ -104,8 +109,7 @@
   .lift-name { font-weight: 600; }
   .weight { font-weight: 700; color: var(--color-accent); }
   .rep-target { color: var(--color-muted); font-size: 0.875rem; }
-  .pr { color: var(--color-muted); font-size: 0.875rem; text-align: right; }
-  .pain-block { font-size: 0.8125rem; color: var(--color-pain); }
+  .pr, .last-session { color: var(--color-muted); font-size: 0.875rem; text-align: right; }
 
   .status {
     font-size: 0.8125rem;
@@ -118,6 +122,31 @@
   .status-building { background: rgba(100, 120, 200, 0.15); color: #7b9cf5; }
   .status-controlled { background: rgba(80, 200, 120, 0.15); color: #52c47a; }
   .status-ready_to_progress { background: rgba(232, 184, 75, 0.15); color: var(--color-accent); }
+  .lift-card-mobile {
+    display: block;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    text-decoration: none;
+    color: var(--color-text);
+  }
+
+  .lift-card-mobile:hover { border-color: var(--color-accent); }
+
+  .lift-card-row1 {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 4px;
+    font-size: 0.9375rem;
+  }
+
+  .lift-card-row2 {
+    display: flex;
+    gap: 1rem;
+    font-size: 0.8125rem;
+    color: var(--color-muted);
+  }
 
   .skeleton-row {
     height: 52px;

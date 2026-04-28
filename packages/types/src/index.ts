@@ -4,3 +4,6 @@ export * from './biometrics.js';
 export * from './user.js';
 export * from './sharing.js';
 export * from './tokens.js';
+export * from './scheme.js';
+export * from './program.js';
+export * from './invite-request.js';

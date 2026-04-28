@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { user } from '$lib/stores/auth';
   import { listSessions, type SessionSummary } from '$lib/firestore/sessions';
+  import AppNav from '$lib/components/AppNav.svelte';
 
   const PAGE_SIZE = 20;
 
@@ -27,12 +28,13 @@
 
   $: totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   $: page = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  $: hasActiveFilters = !!fromDate || !!toDate || painOnly;
 
   // Reset to page 1 when filters change
   $: if (fromDate || toDate || painOnly) currentPage = 1;
 
   onMount(async () => {
-    if (!$user) return;
+    if (!$user) { loading = false; return; }
     try {
       allSessions = await listSessions($user.uid);
     } catch (e: unknown) {
@@ -45,16 +47,18 @@
   function formatDate(d: Date): string {
     return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   }
+
+  function clearFilters() {
+    fromDate = '';
+    toDate = '';
+    painOnly = false;
+  }
 </script>
 
 <svelte:head><title>Sessions — Training Log</title></svelte:head>
 
 <main>
-  <nav>
-    <a href="/today">Today</a>
-    <a href="/sessions" class="active">Sessions</a>
-    <a href="/lifts">Lifts</a>
-  </nav>
+  <AppNav active="sessions" />
 
   <div class="toolbar">
     <div class="filters">
@@ -70,6 +74,9 @@
         <input type="checkbox" bind:checked={painOnly} />
         Pain only
       </label>
+      {#if hasActiveFilters}
+        <button class="clear-btn" on:click={clearFilters}>Clear filters</button>
+      {/if}
     </div>
     {#if !loading}
       <span class="count">{filtered.length} session{filtered.length !== 1 ? 's' : ''}</span>
@@ -82,8 +89,16 @@
     {/each}
   {:else if error}
     <div class="error-state">{error}</div>
+  {:else if allSessions.length === 0}
+    <div class="empty-state">
+      <p>No sessions logged yet.</p>
+      <a href="/log" class="cta-link">Log your first session →</a>
+    </div>
   {:else if filtered.length === 0}
-    <div class="empty-state">No sessions match the current filters.</div>
+    <div class="empty-state">
+      <p>No sessions match these filters.</p>
+      <button class="cta-link" on:click={clearFilters}>Clear filters</button>
+    </div>
   {:else}
     <div class="session-list">
       {#each page as s}
@@ -92,8 +107,8 @@
           <span class="date">{formatDate(s.date)}</span>
           <span class="lifts">{s.lift_ids.map(id => id.replace(/_/g, ' ')).join(', ') || '—'}</span>
           <span class="flags">
-            {#if s.pain_flag}<span class="flag pain">💢</span>{/if}
-            {#if s.spine_flag}<span class="flag spine">🔙</span>{/if}
+            {#if s.pain_flag}<span class="flag pain">Pain</span>{/if}
+            {#if s.spine_flag}<span class="flag spine">Spine</span>{/if}
           </span>
         </a>
       {/each}
@@ -112,16 +127,8 @@
 <style>
   main { max-width: 900px; margin: 0 auto; padding: 1.5rem 1rem; }
 
-  nav {
-    display: flex;
-    gap: 1.5rem;
-    margin-bottom: 2rem;
-    border-bottom: 1px solid var(--color-border);
-    padding-bottom: 0.75rem;
-  }
 
-  nav a { color: var(--color-muted); font-size: 0.9375rem; }
-  nav a.active { color: var(--color-text); font-weight: 600; }
+
 
   .toolbar {
     display: flex;
@@ -157,6 +164,17 @@
   }
 
   .checkbox-label { cursor: pointer; }
+  .clear-btn {
+    background: none;
+    border: 1px solid var(--color-border);
+    color: var(--color-muted);
+    font-size: 0.8125rem;
+    padding: 0.25rem 0.625rem;
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .clear-btn:hover { color: var(--color-text); }
 
   .count { font-size: 0.875rem; color: var(--color-muted); }
 
@@ -184,7 +202,9 @@
   .lifts { color: var(--color-muted); font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: capitalize; }
 
   .flags { display: flex; gap: 0.25rem; }
-  .flag { font-size: 0.875rem; }
+  .flag { font-size: 0.75rem; padding: 0.125rem 0.5rem; border-radius: 4px; }
+  .flag.pain { background: rgba(232, 90, 75, 0.15); color: var(--color-pain); }
+  .flag.spine { background: rgba(139, 92, 246, 0.15); color: var(--color-spine); }
 
   .pagination {
     display: flex;
@@ -213,6 +233,17 @@
     text-align: center;
     padding: 4rem 1rem;
     color: var(--color-muted);
+  }
+  .cta-link {
+    display: inline-block;
+    margin-top: 0.75rem;
+    color: var(--color-accent);
+    font-size: 0.875rem;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    padding: 0;
   }
 
   .skeleton-row {

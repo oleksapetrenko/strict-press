@@ -10,15 +10,31 @@ export const LIFT_DISPLAY_NAMES: Record<string, string> = {
   snatch: 'Snatch',
   romanian_deadlift: 'Romanian Deadlift',
   glute_ham_raise: 'Glute Ham Raise (GHD)',
+  dip: 'Dip',
+  thruster: 'Thruster',
+  ring_muscle_up: 'Ring Muscle-up',
+  bar_muscle_up: 'Bar Muscle-up',
+  toes_to_bar: 'Toes-to-Bar',
+  wall_ball: 'Wall Ball',
+  box_jump: 'Box Jump',
+  double_under: 'Double Under',
+  burpee: 'Burpee',
+  kettlebell_swing: 'Kettlebell Swing',
+  row: 'Row (Erg)',
 };
 
 export const LIFT_ALIASES: Record<string, string[]> = {
   back_squat: [
     'присідання спина', 'присідання зі штангою', 'присідання',
     'back squat', 'back-squat', 'squat',
+    'comp squat', 'competition squat', 'low bar squat', 'high bar squat',
   ],
   deadlift: [
     'станова', 'станова тяга', 'deadlift', 'dead lift', 'тяга',
+    'pause deadlift', 'paused deadlift',
+    'tng deadlift', 'touch and go deadlift', 'touch-and-go deadlift',
+    'sumo deadlift', 'sumo',
+    'deficit deadlift',
   ],
   bench_press: [
     'жим на лавці', 'жим лежачи', 'жим штанги на лавці',
@@ -40,13 +56,19 @@ export const LIFT_ALIASES: Record<string, string[]> = {
   pull_up: [
     'підтягування', 'pull-up', 'pull up', 'pullup', 'chin-up',
     'muscle-up', 'muscle up',
+    'kipping pull-up', 'kipping', 'kipping pull up',
+    'chest-to-bar', 'chest to bar', 'ctb', 'c2b',
+    'strict pull-up', 'strict pull up',
+    'weighted pull-up', 'weighted pullup',
   ],
   clean: [
     'поштовх', 'взяття та поштовх', 'взяття і поштовх',
     'clean', 'power clean', 'hang clean', 'clean and jerk',
+    'squat clean', 'full clean',
   ],
   snatch: [
     'ривок', 'snatch', 'power snatch', 'hang snatch',
+    'squat snatch', 'full snatch',
   ],
   romanian_deadlift: [
     'румунська тяга', 'rdl', 'romanian deadlift',
@@ -56,6 +78,40 @@ export const LIFT_ALIASES: Record<string, string[]> = {
     'glute ham raise', 'glute-ham raise',
     'glute ham developer', 'glute-ham developer',
     'glute ham developer (ghd) sit-up',
+  ],
+  dip: [
+    'діп', 'бруся', 'на брусах', 'брусся', 'dip', 'dips',
+    'chest dip', 'tricep dip',
+  ],
+  thruster: [
+    'трастер', 'thruster', 'thrusters',
+  ],
+  ring_muscle_up: [
+    'виходи на кільцях', 'ring muscle-up', 'ring muscle up', 'rmu',
+  ],
+  bar_muscle_up: [
+    'виходи на перекладині', 'bar muscle-up', 'bar muscle up', 'bmu',
+  ],
+  toes_to_bar: [
+    'ноги до перекладини', 'toes-to-bar', 'toes to bar', 't2b', 'ttb',
+  ],
+  wall_ball: [
+    'вол-бол', 'волбол', 'wall ball', 'wall balls', 'wb',
+  ],
+  box_jump: [
+    'стрибки на ящик', 'box jump', 'box jumps', 'bj',
+  ],
+  double_under: [
+    'подвійні', 'подвійне', 'double under', 'double-under', 'double unders', 'du', 'dus',
+  ],
+  burpee: [
+    'бурпі', 'burpee', 'burpees',
+  ],
+  kettlebell_swing: [
+    'махи гирею', 'kettlebell swing', 'kb swing', 'swing', 'american swing', 'russian swing',
+  ],
+  row: [
+    'веслування', 'row', 'rowing', 'erg', 'ergometer', 'concept2',
   ],
 };
 

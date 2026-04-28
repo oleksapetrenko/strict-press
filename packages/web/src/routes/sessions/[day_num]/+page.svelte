@@ -3,6 +3,7 @@
   import { page } from '$app/stores';
   import { user } from '$lib/stores/auth';
   import { getSession, type Session } from '$lib/firestore/sessions';
+  import AppNav from '$lib/components/AppNav.svelte';
 
   let session: Session | null = null;
   let loading = true;
@@ -37,11 +38,11 @@
 </svelte:head>
 
 <main>
-  <nav>
-    <a href="/today">Today</a>
-    <a href="/sessions">Sessions</a>
-    <a href="/lifts">Lifts</a>
-  </nav>
+  <AppNav active="sessions" />
+  <div class="breadcrumb">
+    <a href="/sessions">← Sessions</a>
+    {#if session}/ <span>Day {session.day_num}</span>{/if}
+  </div>
 
   {#if loading}
     <div class="skeleton-card"></div>
@@ -55,9 +56,6 @@
     </div>
   {:else if session}
     <header class="session-header">
-      <div class="back-row">
-        <a href="/sessions">← Sessions</a>
-      </div>
       <div class="session-meta">
         <span class="day-badge">Day {session.day_num}</span>
         <span class="source-badge">{session.source}</span>
@@ -65,15 +63,18 @@
       <h1>{formatDate(session.date)}</h1>
       <div class="flags">
         {#if session.pain_flag}
-          <span class="flag pain">💢 Pain</span>
+          <span class="flag pain">Pain</span>
         {/if}
         {#if session.spine_flag}
-          <span class="flag spine">🔙 Spine</span>
-        {/if}
-        {#if session.symptom_notes}
-          <span class="symptom-note">{session.symptom_notes}</span>
+          <span class="flag spine">Spine</span>
         {/if}
       </div>
+      {#if session.symptom_notes}
+        <div class="text-block pain-notes" style="margin-top:0.75rem">
+          <h3>Symptom notes</h3>
+          <pre>{session.symptom_notes}</pre>
+        </div>
+      {/if}
     </header>
 
     {#if Object.keys(session.lifts).length === 0}
@@ -89,8 +90,8 @@
                   {liftId.replace(/_/g, ' ')}
                 </span>
                 <div class="lift-badges">
-                  {#if entry.pain_noted}<span class="badge pain-badge">💢 Pain noted</span>{/if}
-                  {#if entry.override}<span class="badge override-badge">⚠️ Override</span>{/if}
+                  {#if entry.pain_noted}<span class="badge pain-badge">Pain noted</span>{/if}
+                  {#if entry.override}<span class="badge override-badge">Override</span>{/if}
                 </div>
               </div>
               <div class="sets-table">
@@ -144,18 +145,16 @@
 <style>
   main { max-width: 720px; margin: 0 auto; padding: 1.5rem 1rem; }
 
-  nav {
-    display: flex;
-    gap: 1.5rem;
-    margin-bottom: 2rem;
+  .breadcrumb {
+    font-size: 12px;
+    color: var(--color-muted);
+    padding: 8px 0;
+    margin-bottom: 1.5rem;
     border-bottom: 1px solid var(--color-border);
-    padding-bottom: 0.75rem;
   }
-
-  nav a { color: var(--color-muted); font-size: 0.9375rem; }
-
-  .back-row { margin-bottom: 1rem; }
-  .back-row a { font-size: 0.875rem; color: var(--color-muted); }
+  .breadcrumb a { color: var(--color-muted); text-decoration: none; }
+  .breadcrumb a:hover { color: var(--color-text); }
+  .breadcrumb span { color: var(--color-muted); margin-left: 4px; }
 
   .session-header { margin-bottom: 1.5rem; }
 
@@ -182,8 +181,6 @@
   .flag { font-size: 0.8125rem; padding: 0.125rem 0.5rem; border-radius: 4px; }
   .flag.pain { background: rgba(232, 90, 75, 0.15); color: var(--color-pain); }
   .flag.spine { background: rgba(139, 92, 246, 0.15); color: var(--color-spine); }
-
-  .symptom-note { font-size: 0.875rem; color: var(--color-pain); font-style: italic; }
 
   h2 { font-size: 0.75rem; font-weight: 600; margin: 0 0 0.875rem; color: var(--color-muted); text-transform: uppercase; letter-spacing: 0.05em; }
   h3 { margin: 0 0 0.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--color-muted); text-transform: uppercase; letter-spacing: 0.05em; }
@@ -240,6 +237,10 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     padding: 1rem;
+  }
+
+  .text-block.pain-notes {
+    border-color: rgba(232, 90, 75, 0.3);
   }
 
   pre { margin: 0; font-family: inherit; white-space: pre-wrap; font-size: 0.9375rem; line-height: 1.6; }

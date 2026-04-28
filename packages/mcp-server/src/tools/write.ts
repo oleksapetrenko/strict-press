@@ -1,8 +1,17 @@
 import { z } from 'zod';
+import { randomUUID } from 'node:crypto';
 import { Timestamp } from 'firebase-admin/firestore';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getDb } from '../firebase.js';
 import { writeAudit } from '../audit.js';
+import {
+  SessionDraftPayloadSchema,
+  getDomainDb,
+  loadSessionDraft,
+  saveSessionDraftIfNotCommitted,
+  validateSessionDraft,
+  type SessionDraft
+} from '@strict-press/domain';
 import {
   resolveAlias,
   LIFT_DISPLAY_NAMES,
@@ -65,10 +74,23 @@ export const LiftSetSchema = z.object({
   reps: z.number().int().min(0),
 });
 
+const SchemeTypeSchema = z.enum([
+  'straight_sets', 'emom', 'amrap', 'ladder', 'for_time', 'every_x_min',
+]);
+
 export const SessionLiftEntrySchema = z.object({
   sets: z.array(LiftSetSchema).min(1),
   pain_noted: z.boolean().optional().default(false),
   override: z.boolean().optional().default(false),
+  scheme: SchemeTypeSchema.optional(),
+  scheme_params: z.object({
+    interval_sec: z.number().optional(),
+    time_cap_sec: z.number().optional(),
+    rounds: z.number().optional(),
+    target_reps: z.array(z.number()).optional(),
+  }).optional(),
+  variant: z.enum(['paused', 'tempo', 'competition', 'touch_and_go', 'deficit', 'banded']).optional(),
+  weight_kg: z.number().nullable().optional(),
 });
 
 export const LogSessionSchema = z.object({
@@ -80,6 +102,10 @@ export const LogSessionSchema = z.object({
   pain_flag: z.boolean(),
   spine_flag: z.boolean(),
   symptom_notes: z.string().optional(),
+  program_ref: z.object({
+    program_id: z.string(),
+    week_num: z.number().int().min(1),
+  }).optional(),
   lifts: z.record(z.string(), SessionLiftEntrySchema),
   force_overwrite: z.boolean().optional().default(false),
 });
@@ -91,6 +117,13 @@ export type LogSessionInput = z.infer<typeof LogSessionSchema>;
 export type LogSessionResult =
   | { ok: true; day_num: number; lifts_updated: string[]; pr_achieved: string[] }
   | { ok: false; error_code: 'DAY_NUM_COLLISION'; message: string };
+
+const CREATE_SESSION_DRAFT_PROMPT_VERSION = 'mcp-draft-v1';
+
+const CreateDraftFromLogSessionSchema = z.object({
+  draft_id: z.string().min(1).optional(),
+  raw_inputs: z.array(z.string().min(1)).min(1).optional()
+}).extend(LogSessionSchema.partial().shape);
 
 // ── Core logic ────────────────────────────────────────────────────────────────
 
@@ -146,6 +179,10 @@ export async function logSession(
       sets: entry.sets,
       pain_noted: entry.pain_noted ?? false,
       override: entry.override ?? false,
+      ...(entry.scheme ? { scheme: entry.scheme } : {}),
+      ...(entry.scheme_params ? { scheme_params: entry.scheme_params } : {}),
+      ...(entry.variant ? { variant: entry.variant } : {}),
+      ...(entry.weight_kg !== undefined ? { weight_kg: entry.weight_kg } : {}),
     };
   }
 
@@ -162,6 +199,7 @@ export async function logSession(
     source,
     created_at: serverNow,
     updated_at: serverNow,
+    ...(input.program_ref ? { program_ref: input.program_ref } : {}),
   };
 
   // ── 5. Atomic transaction ────────────────────────────────────────────────
@@ -204,29 +242,134 @@ export async function logSession(
 // ── MCP tool registration ─────────────────────────────────────────────────────
 
 export function registerWriteTools(server: McpServer, uid: string, token: string): void {
-  const tokenPrefix = token.slice(0, 8);
-
   server.registerTool('log_session', {
-    description: `Write a new training session to Firestore. Records all training data faithfully — pain flags, notes, and lift metadata are stored as context for the AI, not enforced as application rules.
+    description: `Create or update a structured training-session draft.
 
-**Required fields**: day_num (integer ≥ 1), date (YYYY-MM-DD), pain_flag (boolean), spine_flag (boolean), lifts (object keyed by lift name).
-
-**Lift keys**: Use canonical English IDs (e.g. "back_squat") or any alias in English or Ukrainian. The server resolves aliases automatically. Examples: "присідання", "squat", "станова", "bench", "ohp", "жим стоячи".
-
-**pain_flag / spine_flag**: Recorded as session metadata. Use pain_noted on individual lift entries to flag which lifts were affected; use override to capture intent to continue despite pain. These fields are context for future AI reasoning — not enforced at write time.
-
-**Collision**: if day_num already exists, returns DAY_NUM_COLLISION error. Re-submit with force_overwrite: true to overwrite.
-
-After a successful write, each referenced LiftDocument is updated: weight_kg, rep_target, rule_status, sessions_at_current_weight, PR fields, pain state, and last_session_day_num.`,
-    inputSchema: {
-      ...LogSessionSchema.shape,
-      source: z.literal('mcp_chat'),
-    },
+This MCP entry point no longer writes the canonical session directly. It validates and saves a draft using the shared draft-first flow, then returns the draft status and validation details.`,
+    inputSchema: CreateDraftFromLogSessionSchema.shape,
   }, async (input) => {
-    const result = await logSession(uid, tokenPrefix, input, 'mcp_chat');
+    const result = await upsertMcpSessionDraft({
+      uid,
+      draftId: input.draft_id,
+      rawInputs: input.raw_inputs,
+      normalizedPayload: extractDraftPayload(input),
+    });
+
     return {
       content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
       isError: !result.ok,
     };
   });
+
+  void token;
+}
+
+export async function upsertMcpSessionDraft({
+  uid,
+  draftId,
+  rawInputs,
+  normalizedPayload
+}: {
+  uid: string;
+  draftId?: string;
+  rawInputs?: string[];
+  normalizedPayload: z.infer<typeof SessionDraftPayloadSchema>;
+}): Promise<
+  | {
+      ok: true;
+      draft_id: string;
+      status: SessionDraft['status'];
+      requires_review: boolean;
+      confidence: number;
+      missing_fields: string[];
+      validation_errors: string[];
+    }
+  | {
+      ok: false;
+      error_code: 'DRAFT_ALREADY_COMMITTED';
+      message: string;
+    }
+> {
+  const domainDb = getDomainDb();
+  const nextDraftId = draftId ?? randomUUID();
+  const existingDraft = await loadSessionDraft(domainDb, uid, nextDraftId);
+
+  if (existingDraft?.status === 'committed') {
+    return {
+      ok: false,
+      error_code: 'DRAFT_ALREADY_COMMITTED',
+      message: `Draft ${nextDraftId} has already been committed and cannot be updated.`
+    };
+  }
+
+  const validation = validateSessionDraft(normalizedPayload);
+  const draft = buildStructuredDraft({
+    uid,
+    draftId: nextDraftId,
+    normalizedPayload,
+    rawInputs,
+    existingDraft,
+    validation
+  });
+
+  try {
+    await saveSessionDraftIfNotCommitted(domainDb, nextDraftId, draft);
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('already been committed')) {
+      return {
+        ok: false,
+        error_code: 'DRAFT_ALREADY_COMMITTED',
+        message: `Draft ${nextDraftId} has already been committed and cannot be updated.`
+      };
+    }
+    throw error;
+  }
+
+  return {
+    ok: true,
+    draft_id: nextDraftId,
+    status: draft.status,
+    requires_review: draft.requires_review,
+    confidence: draft.confidence,
+    missing_fields: draft.missing_fields,
+    validation_errors: draft.validation_errors
+  };
+}
+
+function extractDraftPayload(
+  input: z.infer<typeof CreateDraftFromLogSessionSchema>
+): z.infer<typeof SessionDraftPayloadSchema> {
+  const { draft_id: _draftId, raw_inputs: _rawInputs, ...normalizedPayload } = input;
+  return SessionDraftPayloadSchema.parse(normalizedPayload);
+}
+
+function buildStructuredDraft({
+  uid,
+  draftId,
+  normalizedPayload,
+  rawInputs,
+  existingDraft,
+  validation
+}: {
+  uid: string;
+  draftId: string;
+  normalizedPayload: z.infer<typeof SessionDraftPayloadSchema>;
+  rawInputs: string[] | undefined;
+  existingDraft: SessionDraft | null;
+  validation: ReturnType<typeof validateSessionDraft>;
+}): SessionDraft {
+  return {
+    uid,
+    thread_id: existingDraft?.thread_id ?? draftId,
+    raw_inputs: rawInputs ?? existingDraft?.raw_inputs ?? [`Structured MCP draft ${draftId}`],
+    normalized_payload: normalizedPayload,
+    missing_fields: validation.missing_fields,
+    validation_errors: validation.validation_errors,
+    confidence: 1,
+    requires_review: validation.status !== 'ready',
+    status: validation.status,
+    model_provider: 'mcp',
+    model_name: 'structured-draft-tool',
+    prompt_version: CREATE_SESSION_DRAFT_PROMPT_VERSION
+  };
 }

@@ -27,12 +27,13 @@
   }
 
   :global(:root) {
-    --color-bg: #0f0f0f;
-    --color-surface: #1a1a1a;
-    --color-border: #2a2a2a;
-    --color-text: #e8e8e8;
+    --color-bg: #2a2a2a;
+    --color-surface: #252525;
+    --color-border: #3d3d3d;
+    --color-text: #f0f0f0;
     --color-muted: #888;
     --color-accent: #e8b84b;
+    --color-brand: #e8b84b;
     --color-pain: #e85a4b;
     --color-spine: #8b5cf6;
     --radius: 8px;
@@ -56,6 +57,12 @@
 
   :global(a:hover) {
     text-decoration: underline;
+  }
+
+  @media (max-width: 639px) {
+    :global(main) {
+      padding-bottom: 72px;
+    }
   }
 
   .splash {

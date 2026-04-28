@@ -1,33 +1,48 @@
 # Strict Press
 
-A Claude-mediated strength training log. You describe workouts in natural language (Ukrainian or English); Claude normalizes the data and writes it to Firestore via MCP. A SvelteKit web app lets you verify data quality, review analytics, and compare public profiles with invited teammates.
+An open-source strength training log with Gemini-assisted ingestion and optional MCP access. You describe workouts in natural language (Ukrainian or English); the app normalizes them into a draft, validates the structure, and only then commits canonical session data to Firestore. Claude Desktop and other MCP-capable clients can still read your history and work with structured drafts, but they are no longer the primary ingestion path.
 
 **Component responsibilities:**
-- **Claude** — intelligence layer. Normalizes lift names, parses natural language, provides coaching context from your history.
-- **MCP server** — data gateway. Accepts structured tool calls, resolves lift aliases, writes to Firestore faithfully. No application-level coaching enforcement.
-- **Web app** — analytics and verification layer. Read-only view into Firestore — use it to check that sessions were recorded correctly, browse lift progress charts, and spot normalization issues to fix.
+- **Web app** — primary logging and review interface. Streams chat responses, shows draft status, and lets you commit a validated session.
+- **Genkit + Gemini** — normalization layer. Turns messy workout notes into a structured draft plus clarification signals.
+- **Domain core** — deterministic validation and commit layer. Owns draft rules, canonical session writes, and lift-state updates.
+- **MCP server** — optional assistant adapter. Exposes read tools plus explicit draft/commit tools over the same domain logic.
 
 ## How it works
 
 ```
-Claude Desktop  →  MCP server (Cloud Run)  →  Firestore /users/{uid}/...
-                                               ↑
-                               Biometrics ingest (Cloud Run / Functions)
-                                               ↓
-                       Public-mirror Cloud Function  →  /public_profiles/{username}
-                                               ↓
-                           Web app (SvelteKit, Firebase Hosting)
+Web app chat  →  Genkit/Gemini  →  session draft  →  domain validation  →  Firestore /users/{uid}/...
+     ↓                                                                                          ↑
+Draft review + explicit commit                                                                    │
+     ↓                                                                                 MCP tools / REST
+Claude Desktop / other MCP clients  →  MCP server (Cloud Run)  →  same domain draft + commit flow
 ```
 
-You get a personal MCP URL (`https://mcp.your-domain.com/u/<token>`). Claude connects to it and gets tools scoped exclusively to your data.
+Canonical sessions and lift state live under `/users/{uid}/sessions` and `/users/{uid}/lifts`. Uncommitted ingestion candidates live under `/users/{uid}/session_drafts`.
+
+## Ingestion flow
+
+The app now uses a draft-before-commit workflow:
+
+1. User enters free-form workout text in the web app.
+2. Gemini normalizes it into a structured session draft.
+3. Deterministic validation marks the draft `ready` or `needs_clarification`.
+4. The user reviews the draft and explicitly commits it.
+5. The domain layer writes the canonical session and updates lift state.
 
 ---
 
 ## MCP Configuration Guide
 
-This is the main entry point for day-to-day use.
+MCP is now a secondary interface for assistant integrations. Use it for read access, structured draft creation, and explicit draft commits. Use the web app for the main logging experience.
 
-### Step 1 — Deploy the MCP server
+Choose **Production** (Cloud Run) or **Local dev** (emulator).
+
+---
+
+### Production setup
+
+#### Step 1 — Deploy the MCP server
 
 ```bash
 ./deploy.sh --only mcp
@@ -35,7 +50,16 @@ This is the main entry point for day-to-day use.
 
 Note the Cloud Run URL from the output (e.g. `https://strict-press-mcp-xxxx-ew.a.run.app`).
 
-### Step 2 — Mint your personal MCP token
+#### Step 2 — Find your Firebase UID
+
+Open Firebase Console → Authentication → Users, and copy your UID. Or sign in with the web app and run:
+
+```javascript
+// browser console on the web app
+firebase.auth().currentUser.uid
+```
+
+#### Step 3 — Mint your personal MCP token
 
 ```bash
 npx ts-node --project scripts/tsconfig.json scripts/src/mint-token.ts \
@@ -47,7 +71,7 @@ npx ts-node --project scripts/tsconfig.json scripts/src/mint-token.ts \
 
 This mints a 32-byte random token, writes it to `/mcp_tokens/{token}`, and prints a `mcpServers` config block to the console.
 
-### Step 3 — Configure Claude Desktop
+#### Step 4 — Configure Claude Desktop
 
 Paste the output into `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
@@ -63,9 +87,67 @@ Paste the output into `~/Library/Application Support/Claude/claude_desktop_confi
 
 Restart Claude Desktop. The `strict-press` server will appear in the tools panel.
 
-### Step 4 — Log a session
+---
 
-Just describe your session in Claude Desktop. Examples:
+### Local development setup
+
+#### Step 1 — Start the full stack
+
+```bash
+./start.sh
+```
+
+This starts the Firestore emulator (port 8080), the MCP server (port 3000), and the web dev server.
+
+#### Step 2 — Mint a token against the emulator
+
+```bash
+FIRESTORE_EMULATOR_HOST=localhost:8080 \
+npx ts-node --project scripts/tsconfig.json scripts/src/mint-token.ts \
+  --project training-log-dev-1e0a4 \
+  --uid YOUR_FIREBASE_UID \
+  --base-url http://localhost:3000
+```
+
+When `FIRESTORE_EMULATOR_HOST` is set the script writes the token to the local emulator instead of production Firestore. No service-account key needed for the emulator.
+
+#### Step 3 — Configure Claude Desktop
+
+```json
+{
+  "mcpServers": {
+    "strict-press-local": {
+      "url": "http://localhost:3000/u/YOUR_TOKEN"
+    }
+  }
+}
+```
+
+Restart Claude Desktop. Use `strict-press-local` for local testing alongside the production server.
+
+---
+
+### Available MCP tools
+
+| Tool | Description |
+|---|---|
+| `log_session` | Create or update a structured session draft from normalized fields |
+| `create_session_draft` | Save a draft explicitly without committing a canonical session |
+| `commit_session_draft` | Commit a previously saved ready-state draft |
+| `get_session` | Retrieve a single session by day number |
+| `list_sessions` | List sessions with optional date range and pain-flag filter |
+| `get_lift` | Get current state of a lift (accepts canonical IDs or aliases in EN/UK) |
+| `list_lifts` | List all tracked lifts with weight, rep target, rule status, and PR |
+
+Lift names are resolved via alias — `присідання`, `squat`, and `back_squat` all address the same lift document. MCP writes are draft-first; canonical session writes happen only after a successful draft commit.
+
+---
+
+### Step — Log a session
+
+The preferred path is the web app chat UI. Describe your session there, review the generated draft, and commit it once the structure looks right.
+
+If you are using MCP directly, first create a draft and then commit it once the draft status is `ready`. Example free-form inputs that the app can normalize:
 
 ```
 Back squat 3×5 @ 100kg, pain flag today — spine tight after warmup.
@@ -73,7 +155,7 @@ Back squat 3×5 @ 100kg, pain flag today — spine tight after warmup.
 Day 230: squat 102.5kg 5-5-5, bench 80kg (8-6-4), OHP 55kg 5×3
 ```
 
-Claude reads the session, normalizes lift names to canonical IDs, and calls the `log_session` tool to write to Firestore. `pain_flag`, `spine_flag`, and `pain_noted` on individual lifts are stored as metadata — they are context for Claude's coaching reasoning, not application-enforced gates.
+The normalization flow resolves lift names to canonical IDs and stores draft metadata such as confidence, missing fields, and validation errors. `pain_flag`, `spine_flag`, and `pain_noted` on individual lifts are stored as metadata — they are context for coaching and analysis, not application-enforced gates.
 
 ### Token rotation
 
@@ -111,10 +193,11 @@ Enable **Google sign-in** in Firebase Console → Authentication → Sign-in met
 
 ```
 packages/
+  domain/         Shared draft validation, commit planning, and Firestore persistence
   types/          TypeScript interfaces for all Firestore documents
   protocol/       Alias resolution, 10/15/20 rule logic, lift state computation
-  mcp-server/     Stateless Cloud Run service — MCP read + write tools
-  web/            SvelteKit SPA — auth, Today view, Sessions, Lift drill-down
+  mcp-server/     Cloud Run service — MCP adapter, web chat endpoint, draft commit endpoint
+  web/            SvelteKit SPA — auth, chat logging, draft review, sessions, lifts
 
 scripts/
   src/export-sessions.ts   HTML archive → sessions-raw.json

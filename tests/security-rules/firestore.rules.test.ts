@@ -110,6 +110,28 @@ describe('user data: lift documents', () => {
   });
 });
 
+describe('user data: session drafts', () => {
+  it('owner can read their own session draft', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc('users/uid-alice/session_drafts/draft-1').set({ status: 'ready' });
+    });
+    const alice = testEnv.authenticatedContext('uid-alice');
+    await assertSucceeds(
+      getDoc(doc(alice.firestore(), 'users/uid-alice/session_drafts/draft-1')),
+    );
+  });
+
+  it('other authenticated user cannot read another user session draft', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc('users/uid-alice/session_drafts/draft-1').set({ status: 'ready' });
+    });
+    const bob = testEnv.authenticatedContext('uid-bob');
+    await assertFails(
+      getDoc(doc(bob.firestore(), 'users/uid-alice/session_drafts/draft-1')),
+    );
+  });
+});
+
 describe('user data: user profile document', () => {
   it('owner can read their own profile', async () => {
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
